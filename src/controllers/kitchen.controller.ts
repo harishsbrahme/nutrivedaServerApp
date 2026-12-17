@@ -8,7 +8,8 @@ import {
     updateKitchenStatus as UpdateKitchenStatus,
     updateMyKitchen as UpdateMyKitchen,
 } from "../services/kitchen.service.js";
-import { parseId } from "../utils/validators.js";
+import { uploadImageBuffer } from "../services/cloudinary.service.js";
+import { parseId }from "../utils/validators.js";
 import { REFRESH_COOKIE_OPTIONS } from "./auth-cookie.js";
 
 export async function registerKitchen(req: Request, res: Response) {
@@ -26,8 +27,10 @@ export async function updateMyKitchen(req: Request, res: Response) {
 }
 
 export async function uploadCertificate(req: Request, res: Response) {
-    const filePath = req.file ? `/uploads/${req.file.filename}` : undefined;
-    res.status(200).json(await SaveCertificatePhoto(req.user.id, filePath));
+    const url = req.file
+        ? await uploadImageBuffer(req.file.buffer, "nutriveda/certificates", `${req.user.id}-${Date.now()}`)
+        : undefined;
+    res.status(200).json(await SaveCertificatePhoto(req.user.id, url));
 }
 
 export async function setLeave(req: Request, res: Response) {

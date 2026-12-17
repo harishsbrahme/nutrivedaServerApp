@@ -1,21 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import multer from "multer";
 import { badRequest } from "../utils/http-error.js";
 
-export const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, callback) => {
-        const extension = path.extname(file.originalname).toLowerCase() || ".jpg";
-        callback(null, `${req.user.id}-${Date.now()}${extension}`);
-    },
-});
+// Files are kept in memory and then sent to Cloudinary (see services/cloudinary.service.ts).
+const storage = multer.memoryStorage();
 
 /** Accepts one JPEG/PNG/WebP image (max 5 MB) in the given form field. */
 export const uploadImage = (field: string) =>

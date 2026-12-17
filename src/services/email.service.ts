@@ -11,7 +11,7 @@ const transporter = nodemailer.createTransport({
 
 export const sendEmail = async (to: string, subject: string, text: string) => {
     const info = await transporter.sendMail({
-        from: process.env.EMAI_USER,
+        from: process.env.EMAIL_USER,
         to: to,
         subject: subject,
         text: text
