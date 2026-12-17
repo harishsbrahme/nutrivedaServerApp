@@ -1,3 +1,5 @@
+import type { JwtPayload } from "../models/user.model.js";
+
 export {};
 
 declare global {

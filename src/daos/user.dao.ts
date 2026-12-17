@@ -77,3 +77,11 @@ async function clearResetTokenDetails(id: any) {
     const newUser = await UserModel.findOneAndUpdate({ id: id }, updateDetails, { new: true });
     return newUser;
 }
+export const getMaxUserId = async (): Promise<number> => {
+    const lastUser = await UserModel.findOne().sort({ id: -1 }).select({ id: 1 }).lean();
+    return lastUser?.id ?? 0;
+}
+
+export const deleteUserById = async (id: number) => {
+    return UserModel.deleteOne({ id });
+}

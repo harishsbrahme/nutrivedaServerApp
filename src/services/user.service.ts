@@ -13,6 +13,7 @@ import { JWT_SECRET } from '../config/jwt.js'
 import type { JwtPayload } from "../models/user.model.js";
 import { error } from "console";
 import { sendEmail } from "./email.service.js";
+import { generateAuthTokens } from "../utils/token.js";
 
 
 
@@ -121,22 +122,9 @@ export const loginUser = async (logindetails: any) => {
                 token: "",
                 refreshToken: ""
             }
-            const payload = {
-                id: userdetails.id,
-                name: userdetails.name,
-                role: userdetails.role,
-                type: "access"
-            }
-            const jwtToken = JWT.sign(payload, JWT_SECRET, { expiresIn: "1h" });
-            const refreshTokenpayload = {
-                id: userdetails.id,
-                name: userdetails.name,
-                role: userdetails.role,
-                type: "refresh"
-            }
-            const refreshToken = JWT.sign(refreshTokenpayload, JWT_SECRET, { expiresIn: "7d" });
-            userdetails.token = jwtToken;
-            userdetails.refreshToken = refreshToken;
+            const tokens = generateAuthTokens(userdetails);
+            userdetails.token = tokens.token;
+            userdetails.refreshToken = tokens.refreshToken;
             return userdetails;
         } else {
             return "Password Is Wrong"

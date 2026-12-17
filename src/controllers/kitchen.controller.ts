@@ -1,0 +1,43 @@
+import type { Request, Response } from "express";
+import {
+    getAllKitchens as GetAllKitchens,
+    getKitchenForOwner as GetKitchenForOwner,
+    registerKitchen as RegisterKitchen,
+    saveCertificatePhoto as SaveCertificatePhoto,
+    setLeave as SetLeave,
+    updateKitchenStatus as UpdateKitchenStatus,
+    updateMyKitchen as UpdateMyKitchen,
+} from "../services/kitchen.service.js";
+import { parseId } from "../utils/validators.js";
+import { REFRESH_COOKIE_OPTIONS } from "./auth-cookie.js";
+
+export async function registerKitchen(req: Request, res: Response) {
+    const result = await RegisterKitchen(req.body);
+    res.cookie("refreshToken", result.refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.status(201).json(result);
+}
+
+export async function getMyKitchen(req: Request, res: Response) {
+    res.status(200).json(await GetKitchenForOwner(req.user.id));
+}
+
+export async function updateMyKitchen(req: Request, res: Response) {
+    res.status(200).json(await UpdateMyKitchen(req.user.id, req.body));
+}
+
+export async function uploadCertificate(req: Request, res: Response) {
+    const filePath = req.file ? `/uploads/${req.file.filename}` : undefined;
+    res.status(200).json(await SaveCertificatePhoto(req.user.id, filePath));
+}
+
+export async function setLeave(req: Request, res: Response) {
+    res.status(200).json(await SetLeave(req.user.id, req.body));
+}
+
+export async function getAllKitchens(req: Request, res: Response) {
+    res.status(200).json(await GetAllKitchens(req.query.status));
+}
+
+export async function updateKitchenStatus(req: Request, res: Response) {
+    res.status(200).json(await UpdateKitchenStatus(parseId(req.params.id), req.body));
+}

@@ -1,0 +1,27 @@
+import express from "express";
+import {
+    getAllKitchens,
+    getMyKitchen,
+    registerKitchen,
+    setLeave,
+    updateKitchenStatus,
+    updateMyKitchen,
+    uploadCertificate,
+} from "../controllers/kitchen.controller.js";
+import { authMiddleware } from "../middleware/auth.middleware.js";
+import { authorizationMiddleware } from "../middleware/authorization.middleware.js";
+import { requireRole } from "../middleware/role.middleware.js";
+import { uploadImage } from "../middleware/upload.middleware.js";
+import { CHEF_ROLE } from "../models/kitchen.model.js";
+
+const router = express.Router();
+const chefOnly = [authMiddleware, requireRole(CHEF_ROLE)];
+
+router.post("/registerKitchen", registerKitchen);
+router.get("/getMyKitchen", ...chefOnly, getMyKitchen);
+router.put("/updateMyKitchen", ...chefOnly, updateMyKitchen);
+router.post("/uploadCertificate", ...chefOnly, uploadImage("certificate"), uploadCertificate);
+router.post("/setLeave", ...chefOnly, setLeave);
+router.get("/getAllKitchens", authMiddleware, authorizationMiddleware, getAllKitchens);
+router.put("/updateKitchenStatus/:id", authMiddleware, authorizationMiddleware, updateKitchenStatus);
+export { router };
