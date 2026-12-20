@@ -14,18 +14,21 @@ export async function getAllUsers(req: Request, res: Response) {
     res.send(await allUsers());
 }
 
+/** Signed-in users can read their own record; admins can read any. */
 export async function getUserById(req: Request, res: Response) {
-    const id = req.params.id
-    if (typeof id === "string") {
-        const user = await UserById(Number(id))
-        if (user != "User Not Found") {
-            res.send(user)
-        } else {
-            res.status(404).send(user)
-        }
-    } else {
-        res.send(UserById(undefined));
+    const id = Number(req.params.id)
+    if (req.user.role !== "Admin" && req.user.id !== id) {
+        res.status(403).send("User is not authorized")
+        return
     }
+    const user: any = await UserById(id)
+    if (typeof user === "string") {
+        res.status(user === "User Not Found" ? 404 : 400).send(user)
+        return
+    }
+    // The password hash and reset token never leave the server
+    const { password, resetToken, resetTokenExpiry, ...publicUser } = user.toObject()
+    res.send(publicUser)
 }
 
 export async function createUser(req: Request, res: Response) {

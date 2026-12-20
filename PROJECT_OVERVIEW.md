@@ -149,8 +149,8 @@ Base URL: `http://localhost:3000`
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/getAllUsers` | Bearer + Admin | List users (`id`, `name`, `email` only) |
-| GET | `/getUserById/:id` | Public | Get a user by numeric id (404 if not found) |
-| GET | `/getUserById` | Public | No id; returns "Invalid user id" |
+| GET | `/getUserById/:id` | Signed in | Get your own record, or any record as Admin; never includes password or reset token (404 if not found) |
+| GET | `/getUserById` | Signed in | No id; returns "Invalid user id" to an Admin, 403 to others |
 | POST | `/createUser` | Public | Register (role is always set to `User`) |
 | POST | `/loginUser` | Public | Log in; returns an access token and sets a `refreshToken` cookie |
 | POST | `/refreshAccessToken` | `refreshToken` cookie | Returns a new access token |
@@ -208,7 +208,7 @@ Note: create and update wrap the payload under **different keys** (`foodcategory
 
 1. **Hardcoded DB credentials:** `src/config/database.ts` has a fallback MongoDB connection string with a username and password, and it is committed to git. It should be removed and the password rotated.
 2. **`.env` loads after the DB URL is read:** `dotenv.config()` only runs in `config/jwt.ts`, but `index.ts` imports `database.ts` first. So `process.env.MONGODB_URI` is still undefined when `DBURL` is computed, and the hardcoded fallback is always used. Fix: `import "dotenv/config"` as the first line of `index.ts`.
-3. **Public `getUserById` leaks sensitive fields:** it returns the full document, including the `password` hash and `resetToken`.
+3. **Fixed: `getUserById` leaked sensitive fields.** It was public and returned the `password` hash and `resetToken`, which allowed account takeover. It now needs a login and strips both.
 4. **Refresh and reset tokens work as access tokens:** `authMiddleware` never checks `payload.type === "access"`.
 5. **`authMiddleware` can hang:** if the token has no `id`, the middleware never calls `next()` or sends a response.
 6. **Email sender typo:** `email.service.ts` uses `process.env.EMAI_USER` for `from`.

@@ -14,6 +14,7 @@ import type { JwtPayload } from "../models/user.model.js";
 import { error } from "console";
 import { sendEmail } from "./email.service.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { badRequest } from "../utils/http-error.js";
 
 
 
@@ -152,6 +153,10 @@ export async function refreshAccessToken(refreshToken: any) {
 }
 
 export async function forgotPassword(email: string) {
+    // A missing or non-string value would match accounts other than the caller's
+    if (typeof email !== "string" || !email) {
+        throw badRequest("Email is required", { field: "email" });
+    }
     const user: any = await GetUserByEmail(email);
     if (user) {
         const payload = {
