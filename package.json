@@ -25,6 +25,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "create:admin": "tsx src/scripts/create-admin.ts",
     "seed:orders": "tsx src/scripts/seed-orders.ts",
     "typecheck": "tsc --noEmit"
   },

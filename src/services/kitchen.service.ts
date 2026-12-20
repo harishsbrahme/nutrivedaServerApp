@@ -82,10 +82,10 @@ const parseKitchenDetails = (input: unknown): KitchenDetails => {
     return details;
 };
 
-const toPublicUser = (user: { id: number; name: string; email: string; role: string }) => ({
+const toPublicUser = (user: { id: number; name: string; email?: string | null; role: string }) => ({
     id: user.id,
     name: user.name,
-    email: user.email,
+    email: user.email ?? "",
     role: user.role,
 });
 

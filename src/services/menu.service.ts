@@ -2,6 +2,7 @@ import {
     getWeeklyMenu as GetWeeklyMenu,
     saveWeeklyMenu as SaveWeeklyMenu,
 } from "../daos/menu.dao.js";
+import { updateKitchen as UpdateKitchen } from "../daos/kitchen.dao.js";
 import { getOrdersInRange as GetOrdersInRange } from "../daos/order.dao.js";
 import {
     DAYS_IN_WEEK,
@@ -178,8 +179,9 @@ export const fillFromLastWeek = async (kitchen: Kitchen, input: unknown) => {
 }
 
 export const publishMenu = async (kitchen: Kitchen, input: unknown) => {
-    if (kitchen.status !== "approved") {
-        throw forbidden("Kitchen is not approved yet");
+    // Publishing is part of onboarding; customers only ever see approved kitchens.
+    if (kitchen.status === "rejected") {
+        throw forbidden("Kitchen application was rejected");
     }
     const weekStart = parseWeekStart(asBody(input).weekStart);
     const menu = await GetWeeklyMenu(kitchen.id, weekStart);
@@ -193,6 +195,7 @@ export const publishMenu = async (kitchen: Kitchen, input: unknown) => {
         hasUnpublishedChanges: false,
         publishedAt: new Date(),
     });
+    await UpdateKitchen(kitchen.id, { menuPublished: true });
     const orders = await GetOrdersInRange(kitchen.id, weekStart, addDays(weekStart, DAYS_IN_WEEK - 1));
     const customersNotified = new Set(orders.map((order) => order.customerName)).size;
     return { menu: published, customersNotified };

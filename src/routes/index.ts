@@ -5,6 +5,7 @@ import { router as KitchenRouter } from "./kitchen.routes.js";
 import { router as MenuRouter } from "./menu.routes.js";
 import { router as OrderRouter } from "./order.routes.js";
 import { router as EarningRouter } from "./earning.routes.js";
+import { adminRouter, authRouter, catalogRouter, marketplaceRouter, onboardingRouter } from "./app.routes.js";
 const router = express.Router();
 
 router.use("/api/users",userRouter);
@@ -13,6 +14,11 @@ router.use("/api/kitchens", KitchenRouter);
 router.use("/api/menus", MenuRouter);
 router.use("/api/orders", OrderRouter);
 router.use("/api/earnings", EarningRouter);
+router.use("/api/auth", authRouter);
+router.use("/api/catalog", catalogRouter);
+router.use("/api/onboarding", onboardingRouter);
+router.use("/api/marketplace", marketplaceRouter);
+router.use("/api/admin", adminRouter);
 
 router.get("/",(req,res)=>{
     res.send("Hello World");

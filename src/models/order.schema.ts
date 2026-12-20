@@ -6,6 +6,7 @@ const tiffinOrderSchema = new Schema(
     {
         id: { type: Number, required: true, unique: true },
         kitchenId: { type: Number, required: true },
+        customerId: { type: Number },
         customerName: { type: String, required: true },
         address: { type: String, required: true },
         date: { type: String, required: true },
@@ -19,6 +20,7 @@ const tiffinOrderSchema = new Schema(
 );
 
 tiffinOrderSchema.index({ kitchenId: 1, date: 1, meal: 1 });
+tiffinOrderSchema.index({ customerId: 1, date: -1 });
 
 const TiffinOrderModel = mongoose.model("TiffinOrder", tiffinOrderSchema);
 export { tiffinOrderSchema, TiffinOrderModel };

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 
 // Configured lazily so the .env values are already loaded when it runs.
@@ -17,6 +18,26 @@ export const uploadImageBuffer = (buffer: Buffer, folder: string, publicId: stri
         configure();
         const stream = cloudinary.uploader.upload_stream(
             { folder, public_id: publicId, resource_type: "image" },
+            (error, result) => {
+                if (error || !result) {
+                    reject(error ?? new Error("Cloudinary upload failed"));
+                } else {
+                    resolve(result.secure_url);
+                }
+            },
+        );
+        stream.end(buffer);
+    });
+
+/**
+ * Uploads identity and bank documents. "authenticated" assets are only served
+ * through the signed URL returned here, and the random id cannot be guessed.
+ */
+export const uploadPrivateImage = (buffer: Buffer, folder: string): Promise<string> =>
+    new Promise((resolve, reject) => {
+        configure();
+        const stream = cloudinary.uploader.upload_stream(
+            { folder, public_id: randomUUID(), resource_type: "image", type: "authenticated" },
             (error, result) => {
                 if (error || !result) {
                     reject(error ?? new Error("Cloudinary upload failed"));

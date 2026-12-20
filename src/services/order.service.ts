@@ -19,7 +19,7 @@ export const getDaySummary = async (kitchen: Kitchen, dateInput: unknown, mealIn
         throw badRequest("meal must be lunch or dinner", { field: "meal" });
     }
     const meal = mealInput as Meal | undefined;
-    const orders = await GetOrdersForDay(kitchen.id, date, meal);
+    const orders = (await GetOrdersForDay(kitchen.id, date, meal)).filter((order) => order.status !== "cancelled");
     const active = orders.filter((order) => order.status !== "skipped");
 
     return {
@@ -47,8 +47,8 @@ export const setDelivered = async (kitchen: Kitchen, orderId: number, input: unk
     if (!order || order.kitchenId !== kitchen.id) {
         throw notFound("Order Not Found");
     }
-    if (order.status === "skipped") {
-        throw badRequest("A skipped tiffin cannot be delivered");
+    if (order.status === "skipped" || order.status === "cancelled") {
+        throw badRequest(`A ${order.status} tiffin cannot be delivered`);
     }
     return UpdateOrderStatus(orderId, delivered ? "delivered" : "scheduled", delivered ? new Date() : undefined);
 }

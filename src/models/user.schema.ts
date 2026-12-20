@@ -12,7 +12,13 @@ const userSchema=new Schema({
     },
     email:{
         type:String,
-        required:true
+        // Accounts created with a mobile number have no email
+        required: function (this: { mobile?: string }) { return !this.mobile; }
+    },
+    mobile:{
+        type:String,
+        unique: true,
+        sparse: true
     },
      password:{
         type:String,

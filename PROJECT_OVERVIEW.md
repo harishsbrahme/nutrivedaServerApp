@@ -274,3 +274,22 @@ Errors are `{ "message": "...", "details"?: ... }`.
 
 Customer ordering does not exist yet, so `tiffinorders` are only created by the seed script for now.
 The server now listens on `0.0.0.0` so a phone on the same Wi-Fi can reach it.
+
+---
+
+## GharSe flow (chef onboarding and customer app)
+
+`routes/app.routes.ts` holds these routes. Uploaded identity and bank documents go to
+Cloudinary as `authenticated` assets with random ids.
+
+| Path | Auth | Purpose |
+|---|---|---|
+| `POST /api/auth/register`, `/login` | Public | Mobile + password; role `Chef` or `Customer`. A chef gets a `draft` kitchen |
+| `GET /api/catalog` / `PUT` | Public / Admin | Choices shown in the apps (seeded from `models/catalog.model.ts`) |
+| `/api/onboarding` (`personal`, `document/:slot`, `kitchen`, `speciality`, `payment`, `submit`) | Chef | Step-by-step application; `submit` moves `draft` to `pending` |
+| `GET /api/marketplace/kitchens[/:id]` | Public | Approved kitchens and their published menus (no personal data) |
+| `GET/POST /api/marketplace/orders`, `PUT /orders/:id/cancel` | Customer | Order and cancel tiffins |
+| `GET /api/admin/summary` | Admin | Dashboard numbers |
+
+Changes to earlier behaviour: kitchens may now be `draft`; a menu can be published before
+approval (customers still only see approved kitchens); orders can be `cancelled`.

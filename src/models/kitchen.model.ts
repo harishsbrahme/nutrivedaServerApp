@@ -1,6 +1,7 @@
 export const KITCHEN_FOOD_TYPES = ["veg", "both"] as const;
 export const KITCHEN_MEALS = ["lunch", "dinner", "both"] as const;
-export const KITCHEN_STATUSES = ["pending", "approved", "rejected"] as const;
+export const KITCHEN_STATUSES = ["draft", "pending", "approved", "rejected"] as const;
+export const CUSTOMER_ROLE = "Customer";
 
 export type KitchenFoodType = (typeof KITCHEN_FOOD_TYPES)[number];
 export type KitchenMeals = (typeof KITCHEN_MEALS)[number];
@@ -17,8 +18,8 @@ export interface Kitchen {
     ownerId: number;
     ownerName: string;
     mobile: string;
-    location: KitchenLocation;
-    fssaiNumber: string;
+    location?: KitchenLocation;
+    fssaiNumber?: string;
     certificatePhoto?: string;
     foodType: KitchenFoodType;
     meals: KitchenMeals;
@@ -27,9 +28,50 @@ export interface Kitchen {
     deliveryTime: string;
     vegPrice: number;
     nonVegPrice?: number;
-    upiId: string;
+    upiId?: string;
     status: KitchenStatus;
     leaveDates: string[];
+    // Fields filled by the step-by-step onboarding flow
+    firstName?: string;
+    surname?: string;
+    hasFssai?: boolean;
+    documents?: KitchenDocuments;
+    profile?: KitchenProfile;
+    speciality?: string[];
+    payment?: KitchenPayment;
+    menuPublished?: boolean;
+    submittedAt?: Date;
+}
+
+export const DOCUMENT_SLOTS = [
+    "aadhaarFront",
+    "aadhaarBack",
+    "selfie",
+    "fssaiCertificate",
+    "photo0",
+    "photo1",
+    "photo2",
+    "cheque",
+] as const;
+export type DocumentSlot = (typeof DOCUMENT_SLOTS)[number];
+export type KitchenDocuments = Partial<Record<DocumentSlot, string>>;
+
+export interface KitchenProfile {
+    kitchenName: string;
+    description?: string;
+    foodTypes: string[];
+    cookingStyles: string[];
+    mealsServed: string[];
+    lunchCapacity: number;
+    dinnerCapacity: number;
+    pricing: Record<string, number>;
+}
+
+export interface KitchenPayment {
+    pan: string;
+    accountHolder: string;
+    accountNumber: string;
+    ifsc: string;
 }
 
 export const CHEF_ROLE = "Chef";
