@@ -41,6 +41,31 @@ export interface Kitchen {
     payment?: KitchenPayment;
     menuPublished?: boolean;
     submittedAt?: Date;
+    // Shown on the chef dashboard
+    rating?: number;
+    reviewCount?: number;
+    pause?: KitchenPause;
+    mealPlans?: MealPlan[];
+}
+
+export type PauseMode = "meal" | "emergency";
+
+/** "meal" stops new orders for one meal on one day; "emergency" stays until the chef turns it back on. */
+export interface KitchenPause {
+    mode: PauseMode;
+    meal?: "lunch" | "dinner";
+    date: string;
+}
+
+/** A thali the kitchen sells, e.g. Full Meal, Half Meal or Comfort Meal. */
+export interface MealPlan {
+    id: string;
+    name: string;
+    meals: Array<"lunch" | "dinner">;
+    active: boolean;
+    vegPrice: number;
+    nonVegPrice?: number;
+    details: string[];
 }
 
 export const DOCUMENT_SLOTS = [

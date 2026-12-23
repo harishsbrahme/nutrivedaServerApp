@@ -29,3 +29,7 @@ export const updateKitchen = async (id: number, changes: Partial<Kitchen>) => {
 export const deleteKitchen = async (id: number) => {
     return KitchenModel.findOneAndDelete({ id }).lean<Kitchen>();
 }
+
+export const clearKitchenPause = async (id: number) => {
+    return KitchenModel.findOneAndUpdate({ id }, { $unset: { pause: "" } }, { new: true }).lean<Kitchen>();
+}

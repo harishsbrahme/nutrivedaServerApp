@@ -39,6 +39,28 @@ const paymentSchema = new Schema(
     { _id: false },
 );
 
+const pauseSchema = new Schema(
+    {
+        mode: { type: String, enum: ["meal", "emergency"], required: true },
+        meal: { type: String, enum: ["lunch", "dinner"] },
+        date: { type: String, required: true },
+    },
+    { _id: false },
+);
+
+const mealPlanSchema = new Schema(
+    {
+        id: { type: String, required: true },
+        name: { type: String, required: true },
+        meals: { type: [String], enum: ["lunch", "dinner"], default: [] },
+        active: { type: Boolean, default: true },
+        vegPrice: { type: Number, default: 0 },
+        nonVegPrice: { type: Number },
+        details: { type: [String], default: [] },
+    },
+    { _id: false },
+);
+
 const kitchenSchema = new Schema(
     {
         id: { type: Number, required: true, unique: true },
@@ -56,7 +78,7 @@ const kitchenSchema = new Schema(
         vegPrice: { type: Number, default: 0 },
         nonVegPrice: { type: Number },
         upiId: { type: String },
-        status: { type: String, enum: KITCHEN_STATUSES, default: "pending" },
+        status: { type: String, enum: KITCHEN_STATUSES, default: "draft" },
         leaveDates: { type: [String], default: [] },
         firstName: { type: String },
         surname: { type: String },
@@ -67,6 +89,10 @@ const kitchenSchema = new Schema(
         payment: { type: paymentSchema },
         menuPublished: { type: Boolean, default: false },
         submittedAt: { type: Date },
+        rating: { type: Number, default: 0 },
+        reviewCount: { type: Number, default: 0 },
+        pause: { type: pauseSchema },
+        mealPlans: { type: [mealPlanSchema], default: [] },
     },
     { timestamps: true },
 );

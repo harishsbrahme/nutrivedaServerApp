@@ -11,6 +11,7 @@ import {
     getKitchenById as GetKitchenById,
     getKitchenByOwnerId as GetKitchenByOwnerId,
     getMaxKitchenId as GetMaxKitchenId,
+    clearKitchenPause as ClearKitchenPause,
     updateKitchen as UpdateKitchen,
 } from "../daos/kitchen.dao.js";
 import {
@@ -23,7 +24,9 @@ import {
     KITCHEN_MEALS,
     KITCHEN_STATUSES,
     type Kitchen,
+    type KitchenPause,
     type KitchenStatus,
+    type MealPlan,
 } from "../models/kitchen.model.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
@@ -37,6 +40,7 @@ import {
     requireNumber,
     requireOneOf,
     requireString,
+    requireStringArray,
     UPI_PATTERN,
 } from "../utils/validators.js";
 
@@ -188,4 +192,56 @@ export const updateKitchenStatus = async (id: number, input: unknown) => {
         throw notFound("Kitchen Not Found");
     }
     return UpdateKitchen(id, { status });
+}
+
+
+/** Pauses one meal for today, turns the kitchen off, or turns it back on. */
+export const setPause = async (ownerId: number, input: unknown) => {
+    const body = asBody(input);
+    const mode = requireOneOf(body, "mode", ["none", "meal", "emergency"] as const);
+    const kitchen = await getKitchenForOwner(ownerId);
+    if (mode === "none") {
+        return ClearKitchenPause(kitchen.id);
+    }
+    const pause: KitchenPause = { mode, date: todayKey() };
+    if (mode === "meal") {
+        pause.meal = requireOneOf(body, "meal", ["lunch", "dinner"] as const);
+    }
+    return UpdateKitchen(kitchen.id, { pause });
+}
+
+const parseMealPlan = (input: unknown, index: number): MealPlan => {
+    const body = asBody(input);
+    const meals = requireStringArray(body, "meals").filter((meal): meal is "lunch" | "dinner" => meal === "lunch" || meal === "dinner");
+    if (meals.length === 0) {
+        throw badRequest("Choose lunch, dinner or both", { field: `mealPlans.${index}.meals` });
+    }
+    const details = requireStringArray(body, "details").map((line) => line.trim()).filter(Boolean);
+    if (details.length > 8 || details.some((line) => line.length > 120)) {
+        throw badRequest("Details are too long", { field: `mealPlans.${index}.details` });
+    }
+    const nonVegPrice = body.nonVegPrice === undefined || body.nonVegPrice === null || body.nonVegPrice === "" ? undefined : requireNumber(body, "nonVegPrice", 0);
+    return {
+        id: requireString(body, "id"),
+        name: requireString(body, "name", 2).slice(0, 40),
+        meals,
+        active: body.active !== false,
+        vegPrice: requireNumber(body, "vegPrice", 0),
+        ...(nonVegPrice !== undefined ? { nonVegPrice } : {}),
+        details,
+    };
+}
+
+/** Replaces the kitchen's whole list of meal plans. */
+export const saveMealPlans = async (ownerId: number, input: unknown) => {
+    const list = asBody(input).mealPlans;
+    if (!Array.isArray(list) || list.length > 20) {
+        throw badRequest("mealPlans must be a list of up to 20 plans", { field: "mealPlans" });
+    }
+    const mealPlans = list.map(parseMealPlan);
+    if (new Set(mealPlans.map((plan) => plan.id)).size !== mealPlans.length) {
+        throw badRequest("Meal plan ids must be unique", { field: "mealPlans" });
+    }
+    const kitchen = await getKitchenForOwner(ownerId);
+    return UpdateKitchen(kitchen.id, { mealPlans });
 }

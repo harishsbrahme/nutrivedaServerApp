@@ -3,7 +3,9 @@ import {
     getAllKitchens,
     getMyKitchen,
     registerKitchen,
+    saveMealPlans,
     setLeave,
+    setPause,
     updateKitchenStatus,
     updateMyKitchen,
     uploadCertificate,
@@ -22,6 +24,8 @@ router.get("/getMyKitchen", ...chefOnly, getMyKitchen);
 router.put("/updateMyKitchen", ...chefOnly, updateMyKitchen);
 router.post("/uploadCertificate", ...chefOnly, uploadImage("certificate"), uploadCertificate);
 router.post("/setLeave", ...chefOnly, setLeave);
+router.put("/setPause", ...chefOnly, setPause);
+router.put("/saveMealPlans", ...chefOnly, saveMealPlans);
 router.get("/getAllKitchens", authMiddleware, authorizationMiddleware, getAllKitchens);
 router.put("/updateKitchenStatus/:id", authMiddleware, authorizationMiddleware, updateKitchenStatus);
 export { router };

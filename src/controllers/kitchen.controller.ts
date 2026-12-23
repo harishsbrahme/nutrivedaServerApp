@@ -4,6 +4,8 @@ import {
     getKitchenForOwner as GetKitchenForOwner,
     registerKitchen as RegisterKitchen,
     saveCertificatePhoto as SaveCertificatePhoto,
+    saveMealPlans as SaveMealPlans,
+    setPause as SetPause,
     setLeave as SetLeave,
     updateKitchenStatus as UpdateKitchenStatus,
     updateMyKitchen as UpdateMyKitchen,
@@ -43,4 +45,12 @@ export async function getAllKitchens(req: Request, res: Response) {
 
 export async function updateKitchenStatus(req: Request, res: Response) {
     res.status(200).json(await UpdateKitchenStatus(parseId(req.params.id), req.body));
+}
+
+export async function setPause(req: Request, res: Response) {
+    res.status(200).json(await SetPause(req.user.id, req.body));
+}
+
+export async function saveMealPlans(req: Request, res: Response) {
+    res.status(200).json(await SaveMealPlans(req.user.id, req.body));
 }
