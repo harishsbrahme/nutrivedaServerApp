@@ -6,10 +6,12 @@ import { UserModel } from "../models/user.schema.js";
 import { KitchenModel } from "../models/kitchen.schema.js";
 import { CUSTOMER_ROLE, type Kitchen, type KitchenLocation } from "../models/kitchen.model.js";
 import { DISH_TYPES, MEALS, emptyDay } from "../models/menu.model.js";
-import type { TiffinOrder } from "../models/order.model.js";
+import type { OrderExtra, TiffinOrder } from "../models/order.model.js";
 import { addDays, fromDateKey, getWeekStart, isDateKey, todayKey } from "../utils/date.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { asBody, requireNumber, requireOneOf, requireString } from "../utils/validators.js";
+import { getMasterMenu } from "./masterMenu.service.js";
+import { toPublicPlans } from "./menuPlan.service.js";
 
 const distanceKm = (from: KitchenLocation, latitude: number, longitude: number) => {
     const rad = (degrees: number) => (degrees * Math.PI) / 180;
@@ -77,7 +79,35 @@ const getUpcomingDays = async (kitchen: Kitchen) => {
 
 export const getKitchenDetail = async (id: number) => {
     const kitchen = await getApprovedKitchen(id);
-    return { ...toListing(kitchen), days: await getUpcomingDays(kitchen) };
+    const master = await getMasterMenu(true);
+    return { ...toListing(kitchen), days: await getUpcomingDays(kitchen), plans: toPublicPlans(kitchen, master) };
+};
+
+/** The price of one tiffin from a menu plan, with any extras the customer ticked. */
+const priceFromPlan = async (kitchen: Kitchen, body: Record<string, unknown>, meal: string, foodType: string) => {
+    const planKey = requireString(body, "planKey");
+    const plan = kitchen.menuPlans?.find((entry) => entry.key === planKey);
+    if (!plan || plan.shift !== meal || plan.diet !== foodType) {
+        throw badRequest("Pick a menu this kitchen serves", { field: "planKey" });
+    }
+    const master = await getMasterMenu(true);
+    const published = toPublicPlans(kitchen, master).find((entry) => entry.key === planKey);
+    if (!published) throw badRequest("This menu is not available any more", { field: "planKey" });
+
+    const wanted = Array.isArray(body.extras) ? body.extras : [];
+    const extras: OrderExtra[] = [];
+    for (const entry of wanted) {
+        const row = asBody(entry);
+        const count = Number(row.count);
+        const addon = published.addons.find((candidate) => candidate.ref === row.ref);
+        if (!addon || !Number.isInteger(count) || count < 1 || count > 10) {
+            throw badRequest("An extra is not available", { field: "extras" });
+        }
+        if (extras.some((extra) => extra.name === addon.name.en)) continue;
+        extras.push({ name: addon.qty > 1 ? `${addon.qty} × ${addon.name.en}` : addon.name.en, count, price: addon.price });
+    }
+    const extraTotal = extras.reduce((sum, extra) => sum + extra.price * extra.count, 0);
+    return { planKey, packageName: published.package.name.en, extras, price: plan.price + extraTotal };
 };
 
 export const placeOrder = async (customerId: number, input: unknown) => {
@@ -96,7 +126,10 @@ export const placeOrder = async (customerId: number, input: unknown) => {
     }
 
     const day = (await getUpcomingDays(kitchen)).find((item) => item.date === date)!;
-    if (day.onLeave || day[meal][foodType].length === 0) {
+    // Kitchens that built menu plans sell those; older kitchens still sell their weekly menu.
+    const usesPlans = (kitchen.menuPlans?.length ?? 0) > 0;
+    const planned = usesPlans ? await priceFromPlan(kitchen, body, meal, foodType) : undefined;
+    if (day.onLeave || (!planned && day[meal][foodType].length === 0)) {
         throw badRequest("This meal is not available on that day", { field: "date" });
     }
     const booked = await TiffinOrderModel.countDocuments({
@@ -112,7 +145,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
     }
 
     const customer = await UserModel.findOne({ id: customerId, role: CUSTOMER_ROLE }).lean<{ name: string }>();
-    const price = foodType === "nonVeg" ? (kitchen.nonVegPrice ?? kitchen.vegPrice) : kitchen.vegPrice;
+    const price = planned?.price ?? (foodType === "nonVeg" ? (kitchen.nonVegPrice ?? kitchen.vegPrice) : kitchen.vegPrice);
     const firstId = (await getMaxOrderId()) + 1;
     const orders: TiffinOrder[] = Array.from({ length: quantity }, (_, index) => ({
         id: firstId + index,
@@ -124,6 +157,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
         meal,
         foodType,
         price,
+        ...(planned ? { planKey: planned.planKey, packageName: planned.packageName, extras: planned.extras } : {}),
         status: "scheduled",
     }));
     await createOrders(orders);
@@ -134,7 +168,7 @@ export const getMyOrders = async (customerId: number) => {
     const orders = await TiffinOrderModel.find({ customerId }).sort({ date: -1, id: -1 }).limit(100).lean<TiffinOrder[]>();
     const kitchens = await KitchenModel.find({ id: { $in: orders.map((order) => order.kitchenId) } }).lean<Kitchen[]>();
     const names = new Map(kitchens.map((kitchen) => [kitchen.id, toListing(kitchen).name]));
-    return orders.map(({ id, kitchenId, date, meal, foodType, price, status, address }) => ({
+    return orders.map(({ id, kitchenId, date, meal, foodType, price, status, address, packageName, extras }) => ({
         id,
         kitchenId,
         kitchenName: names.get(kitchenId) ?? "",
@@ -144,6 +178,8 @@ export const getMyOrders = async (customerId: number) => {
         price,
         status,
         address,
+        packageName: packageName ?? null,
+        extras: extras ?? [],
     }));
 };
 

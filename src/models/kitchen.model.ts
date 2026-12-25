@@ -1,3 +1,4 @@
+import type { MenuPlan } from "./menuPlan.model.js";
 export const KITCHEN_FOOD_TYPES = ["veg", "both"] as const;
 export const KITCHEN_MEALS = ["lunch", "dinner", "both"] as const;
 export const KITCHEN_STATUSES = ["draft", "pending", "approved", "rejected"] as const;
@@ -46,6 +47,7 @@ export interface Kitchen {
     reviewCount?: number;
     pause?: KitchenPause;
     mealPlans?: MealPlan[];
+    menuPlans?: MenuPlan[];
 }
 
 export type PauseMode = "meal" | "emergency";

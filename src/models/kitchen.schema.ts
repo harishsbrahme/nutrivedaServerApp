@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { PLAN_DIETS, PLAN_SHIFTS } from "./menuPlan.model.js";
 import { DOCUMENT_SLOTS, KITCHEN_FOOD_TYPES, KITCHEN_MEALS, KITCHEN_STATUSES } from "./kitchen.model.js";
 
 const locationSchema = new Schema(
@@ -61,6 +62,24 @@ const mealPlanSchema = new Schema(
     { _id: false },
 );
 
+const menuPlanSchema = new Schema(
+    {
+        key: { type: String, required: true },
+        shift: { type: String, enum: PLAN_SHIFTS, required: true },
+        diet: { type: String, enum: PLAN_DIETS, required: true },
+        packageId: { type: Number, required: true },
+        selections: { type: Schema.Types.Mixed, default: {} },
+        quantities: { type: Schema.Types.Mixed, default: {} },
+        price: { type: Number, required: true },
+        addons: {
+            type: [{ ref: String, enabled: Boolean, qty: Number, price: Number, _id: false }],
+            default: [],
+        },
+        specials: { type: [{ name: String, recommended: Boolean, _id: false }], default: [] },
+    },
+    { _id: false, minimize: false },
+);
+
 const kitchenSchema = new Schema(
     {
         id: { type: Number, required: true, unique: true },
@@ -93,6 +112,7 @@ const kitchenSchema = new Schema(
         reviewCount: { type: Number, default: 0 },
         pause: { type: pauseSchema },
         mealPlans: { type: [mealPlanSchema], default: [] },
+        menuPlans: { type: [menuPlanSchema], default: [] },
     },
     { timestamps: true },
 );
