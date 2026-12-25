@@ -9,6 +9,7 @@ import { adminRouter, authRouter, catalogRouter, marketplaceRouter, onboardingRo
 import { adminMasterMenuRouter, masterMenuRouter, menuPlanRouter } from "./masterMenu.routes.js";
 import { adminAccessRouter } from "./adminAccess.routes.js";
 import { redis } from "../config/redis.js";
+import { adminNotificationRouter, devicesRouter, inboxRouter } from "./notification.routes.js";
 const router = express.Router();
 
 router.use("/api/users",userRouter);
@@ -18,6 +19,9 @@ router.use("/api/menus", MenuRouter);
 router.use("/api/orders", OrderRouter);
 router.use("/api/earnings", EarningRouter);
 router.use("/api/admin/access", adminAccessRouter);
+router.use("/api/admin/notifications", adminNotificationRouter);
+router.use("/api/devices", devicesRouter);
+router.use("/api/notifications", inboxRouter);
 router.use("/api/master-menu", masterMenuRouter);
 router.use("/api/admin/master-menu", adminMasterMenuRouter);
 router.use("/api/menu-plans", menuPlanRouter);

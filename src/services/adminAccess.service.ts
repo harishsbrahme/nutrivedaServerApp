@@ -4,7 +4,7 @@ import { UserModel } from "../models/user.schema.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { asBody, EMAIL_PATTERN, requireString, requireStringArray } from "../utils/validators.js";
 
-export const ADMIN_AREAS = ["dashboard", "kitchens", "orders", "users", "menu", "settings", "animations", "admins"] as const;
+export const ADMIN_AREAS = ["dashboard", "kitchens", "orders", "users", "menu", "settings", "animations", "notifications", "admins"] as const;
 
 const EVERYTHING = ADMIN_AREAS.flatMap((area) => [`${area}:view`, `${area}:edit`]);
 
