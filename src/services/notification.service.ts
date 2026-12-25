@@ -52,7 +52,7 @@ export const markAllRead = async (userId: number) => {
 export const listRecipients = async () => {
     const [users, kitchens, tokens, orders] = await Promise.all([
         UserModel.find({ role: { $in: PEOPLE_ROLES } }, { _id: 0, id: 1, name: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
-        KitchenModel.find({}, { _id: 0, ownerId: 1, status: 1, "profile.kitchenName": 1 }).lean(),
+        KitchenModel.find({}, { _id: 0, ownerId: 1, mobile: 1, status: 1, "profile.kitchenName": 1 }).lean(),
         DeviceTokenModel.distinct("userId"),
         TiffinOrderModel.aggregate<{ _id: number; orders: number; lastOrder: string }>([
             { $match: { customerId: { $ne: null } } },
@@ -65,7 +65,8 @@ export const listRecipients = async () => {
     return users.map((user) => ({
         id: user.id,
         name: user.name,
-        mobile: user.mobile ?? "",
+        // Chefs who signed up the older way have their number on the kitchen only
+        mobile: user.mobile ?? kitchenOf.get(user.id)?.mobile ?? "",
         role: user.role === CHEF_ROLE ? "Chef" : "Customer",
         kitchenName: kitchenOf.get(user.id)?.profile?.kitchenName ?? "",
         kitchenStatus: kitchenOf.get(user.id)?.status ?? "",

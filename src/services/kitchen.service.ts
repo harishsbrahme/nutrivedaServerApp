@@ -33,6 +33,7 @@ import {
 } from "../models/kitchen.model.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { UserModel } from "../models/user.schema.js";
 import { clearCache } from "./cache.service.js";
 import { assertMobileFree } from "./mobile.service.js";
 import { isDateKey, todayKey } from "../utils/date.js";
@@ -266,4 +267,21 @@ export const deleteKitchen = async (id: number) => {
     await DeleteKitchen(id);
     await DeleteUserById(kitchen.ownerId);
     await clearCache("kitchen");
+}
+
+/** Admin sets the mobile number of a kitchen and of the chef's login. A number belongs to one account only. */
+export const updateKitchenMobile = async (id: number, input: unknown) => {
+    const mobile = requireString(asBody(input), "mobile");
+    if (!MOBILE_PATTERN.test(mobile)) {
+        throw badRequest("Mobile number must be 10 digits", { field: "mobile" });
+    }
+    const kitchen = await GetKitchenById(id);
+    if (!kitchen) {
+        throw notFound("Kitchen Not Found");
+    }
+    await assertMobileFree(mobile, kitchen.ownerId);
+    await UserModel.updateOne({ id: kitchen.ownerId }, { mobile });
+    const updated = await UpdateKitchen(id, { mobile });
+    await clearCache("kitchen");
+    return updated;
 }

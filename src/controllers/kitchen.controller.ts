@@ -8,6 +8,7 @@ import {
     saveMealPlans as SaveMealPlans,
     setPause as SetPause,
     setLeave as SetLeave,
+    updateKitchenMobile as UpdateKitchenMobile,
     updateKitchenStatus as UpdateKitchenStatus,
     updateMyKitchen as UpdateMyKitchen,
 } from "../services/kitchen.service.js";
@@ -59,4 +60,8 @@ export async function saveMealPlans(req: Request, res: Response) {
 export async function deleteKitchen(req: Request, res: Response) {
     await DeleteKitchen(parseId(req.params.id));
     res.status(204).end();
+}
+
+export async function updateKitchenMobile(req: Request, res: Response) {
+    res.status(200).json(await UpdateKitchenMobile(parseId(req.params.id), req.body));
 }
