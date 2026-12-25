@@ -14,6 +14,7 @@ import {
 import { MealPackageModel, MenuItemModel, MenuSectionModel } from "../models/masterMenu.schema.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { asBody, requireOneOf, requireString } from "../utils/validators.js";
+import { cached, clearCache } from "./cache.service.js";
 
 const SEEDED_KEY = "master-menu-seeded";
 const projection = { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 };
@@ -61,8 +62,7 @@ export interface MasterMenu {
     packages: MealPackage[];
 }
 
-/** `activeOnly` is what the chef and customer apps get; the admin sees everything. */
-export const getMasterMenu = async (activeOnly: boolean): Promise<MasterMenu> => {
+const loadMasterMenu = async (activeOnly: boolean): Promise<MasterMenu> => {
     await seedOnce();
     const filter = activeOnly ? { active: true } : {};
     const [sections, items, packages] = await Promise.all([
@@ -79,6 +79,10 @@ export const getMasterMenu = async (activeOnly: boolean): Promise<MasterMenu> =>
         packages: packages.map(shape),
     };
 };
+
+/** `activeOnly` is what the chef and customer apps get (kept for 5 minutes); the admin always sees everything fresh. */
+export const getMasterMenu = (activeOnly: boolean): Promise<MasterMenu> =>
+    activeOnly ? cached("master-menu", 300, () => loadMasterMenu(true)) : loadMasterMenu(false);
 
 const parseName = (body: Record<string, unknown>): Localized => {
     const source = asBody(body.name);
@@ -111,7 +115,9 @@ export const createSection = async (input: unknown) => {
     const body = asBody(input);
     const fields = sectionFields(body);
     const id = await nextId(MenuSectionModel);
-    return toPlain(await MenuSectionModel.create({ id, ...fields, position: parsePosition(body, id) }));
+    const section = toPlain(await MenuSectionModel.create({ id, ...fields, position: parsePosition(body, id) }));
+    await clearCache("master-menu", "kitchen");
+    return section;
 };
 
 export const updateSection = async (id: number, input: unknown) => {
@@ -122,6 +128,7 @@ export const updateSection = async (id: number, input: unknown) => {
         { new: true, projection },
     ).lean();
     if (!section) throw notFound("Section not found");
+    await clearCache("master-menu", "kitchen");
     return section;
 };
 
@@ -130,6 +137,7 @@ export const deleteSection = async (id: number) => {
     if (!(await MenuSectionModel.findOneAndDelete({ id }))) throw notFound("Section not found");
     await MenuItemModel.deleteMany({ sectionId: id });
     await MealPackageModel.updateMany({}, { $unset: { [`picks.${id}`]: "" } });
+    await clearCache("master-menu", "kitchen");
 };
 
 const itemFields = (input: unknown) => {
@@ -156,7 +164,9 @@ export const createItem = async (input: unknown) => {
         throw conflict("This item is already in the section");
     }
     const id = await nextId(MenuItemModel);
-    return toPlain(await MenuItemModel.create({ id, sectionId, ...fields, position: parsePosition(body, id) }));
+    const item = toPlain(await MenuItemModel.create({ id, sectionId, ...fields, position: parsePosition(body, id) }));
+    await clearCache("master-menu", "kitchen");
+    return item;
 };
 
 export const updateItem = async (id: number, input: unknown) => {
@@ -167,11 +177,14 @@ export const updateItem = async (id: number, input: unknown) => {
     const fields = itemFields(body);
     const duplicate = await MenuItemModel.exists({ id: { $ne: id }, sectionId, "name.en": sameName(fields.name.en) });
     if (duplicate) throw conflict("This item is already in the section");
-    return MenuItemModel.findOneAndUpdate({ id }, { sectionId, ...fields }, { new: true, projection }).lean();
+    const item = await MenuItemModel.findOneAndUpdate({ id }, { sectionId, ...fields }, { new: true, projection }).lean();
+    await clearCache("master-menu", "kitchen");
+    return item;
 };
 
 export const deleteItem = async (id: number) => {
     if (!(await MenuItemModel.findOneAndDelete({ id }))) throw notFound("Item not found");
+    await clearCache("master-menu", "kitchen");
 };
 
 const packageFields = async (input: unknown) => {
@@ -193,7 +206,9 @@ export const createPackage = async (input: unknown) => {
     const body = asBody(input);
     const fields = await packageFields(body);
     const id = await nextId(MealPackageModel);
-    return toPlain(await MealPackageModel.create({ id, ...fields, position: parsePosition(body, id) }));
+    const pack = toPlain(await MealPackageModel.create({ id, ...fields, position: parsePosition(body, id) }));
+    await clearCache("master-menu", "kitchen");
+    return pack;
 };
 
 export const updatePackage = async (id: number, input: unknown) => {
@@ -204,9 +219,11 @@ export const updatePackage = async (id: number, input: unknown) => {
         { new: true, projection },
     ).lean();
     if (!pack) throw notFound("Package not found");
+    await clearCache("master-menu", "kitchen");
     return pack;
 };
 
 export const deletePackage = async (id: number) => {
     if (!(await MealPackageModel.findOneAndDelete({ id }))) throw notFound("Package not found");
+    await clearCache("master-menu", "kitchen");
 };

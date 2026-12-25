@@ -2,17 +2,19 @@ import { CatalogModel } from "../models/catalog.schema.js";
 import { DEFAULT_CATALOG, type Catalog, type Localized } from "../models/catalog.model.js";
 import { badRequest } from "../utils/http-error.js";
 import { asBody } from "../utils/validators.js";
+import { cached, clearCache } from "./cache.service.js";
 
 const KEY = "default";
 
-export const getCatalog = async (): Promise<Catalog> => {
-    const saved = await CatalogModel.findOneAndUpdate(
-        { key: KEY },
-        { $setOnInsert: { key: KEY, data: DEFAULT_CATALOG } },
-        { new: true, upsert: true },
-    ).lean<{ data: Catalog }>();
-    return saved!.data;
-};
+export const getCatalog = (): Promise<Catalog> =>
+    cached("catalog", 300, async () => {
+        const saved = await CatalogModel.findOneAndUpdate(
+            { key: KEY },
+            { $setOnInsert: { key: KEY, data: DEFAULT_CATALOG } },
+            { new: true, upsert: true },
+        ).lean<{ data: Catalog }>();
+        return saved!.data;
+    });
 
 const isLocalized = (value: unknown): value is Localized => {
     const label = value as Localized | undefined;
@@ -51,5 +53,6 @@ export const saveCatalog = async (input: unknown): Promise<Catalog> => {
         specialities: body.specialities,
     };
     await CatalogModel.updateOne({ key: KEY }, { $set: { data } }, { upsert: true });
+    await clearCache("catalog");
     return data;
 };

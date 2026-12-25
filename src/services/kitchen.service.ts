@@ -33,6 +33,7 @@ import {
 } from "../models/kitchen.model.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { clearCache } from "./cache.service.js";
 import { assertMobileFree } from "./mobile.service.js";
 import { isDateKey, todayKey } from "../utils/date.js";
 import {
@@ -197,7 +198,9 @@ export const updateKitchenStatus = async (id: number, input: unknown) => {
     if (!(await GetKitchenById(id))) {
         throw notFound("Kitchen Not Found");
     }
-    return UpdateKitchen(id, { status });
+    const kitchen = await UpdateKitchen(id, { status });
+    await clearCache("kitchen");
+    return kitchen;
 }
 
 
@@ -262,4 +265,5 @@ export const deleteKitchen = async (id: number) => {
     await DeleteMenusOfKitchen(id);
     await DeleteKitchen(id);
     await DeleteUserById(kitchen.ownerId);
+    await clearCache("kitchen");
 }

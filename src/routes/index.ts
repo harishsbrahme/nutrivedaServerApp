@@ -8,6 +8,7 @@ import { router as EarningRouter } from "./earning.routes.js";
 import { adminRouter, authRouter, catalogRouter, marketplaceRouter, onboardingRouter } from "./app.routes.js";
 import { adminMasterMenuRouter, masterMenuRouter, menuPlanRouter } from "./masterMenu.routes.js";
 import { adminAccessRouter } from "./adminAccess.routes.js";
+import { redis } from "../config/redis.js";
 const router = express.Router();
 
 router.use("/api/users",userRouter);
@@ -31,7 +32,7 @@ router.get("/",(req,res)=>{
 });
 
 router.get("/health", (req, res) => {
-    res.json({ status: "OK", service: "nutrivedaserver" });
+    res.json({ status: "OK", service: "nutrivedaserver", cache: redis?.status ?? "off" });
 });
 
 export { router };

@@ -8,6 +8,7 @@ import { DISH_TYPES, MEALS, type Meal } from "../models/menu.model.js";
 import { ORDER_STATUSES, type OrderStatus } from "../models/order.model.js";
 import { isDateKey, todayKey } from "../utils/date.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
+import { cached, clearCache } from "./cache.service.js";
 import { asBody, optionalString, parseId, requireOneOf, requireString, requireStringArray } from "../utils/validators.js";
 
 /** Numbers for the web dashboard. */
@@ -143,11 +144,13 @@ const lottieProjection = { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 };
 export const listLotties = () => LottieModel.find({}, lottieProjection).sort({ position: 1, id: 1 }).lean();
 
 /** What the customer app loads: active animations only. An empty list means the app hides the section. */
-export const listActiveLotties = () => LottieModel.find({ active: true }, { ...lottieProjection, active: 0 }).sort({ position: 1, id: 1 }).lean();
+export const listActiveLotties = () =>
+    cached("lotties", 300, () => LottieModel.find({ active: true }, { ...lottieProjection, active: 0 }).sort({ position: 1, id: 1 }).lean());
 
 export const createLottie = async (input: unknown) => {
     const last = await LottieModel.findOne().sort({ id: -1 }).select({ id: 1 }).lean();
     const lottie = await LottieModel.create({ id: (last?.id ?? 0) + 1, ...lottieFields(input) });
+    await clearCache("lotties");
     const { _id, __v, createdAt, updatedAt, ...plain } = lottie.toObject();
     return plain;
 };
@@ -155,9 +158,11 @@ export const createLottie = async (input: unknown) => {
 export const updateLottie = async (id: number, input: unknown) => {
     const lottie = await LottieModel.findOneAndUpdate({ id }, lottieFields(input), { new: true, projection: lottieProjection }).lean();
     if (!lottie) throw notFound("Animation not found");
+    await clearCache("lotties");
     return lottie;
 };
 
 export const deleteLottie = async (id: number) => {
     if (!(await LottieModel.findOneAndDelete({ id }))) throw notFound("Animation not found");
+    await clearCache("lotties");
 };

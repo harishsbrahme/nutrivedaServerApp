@@ -293,3 +293,16 @@ Cloudinary as `authenticated` assets with random ids.
 
 Changes to earlier behaviour: kitchens may now be `draft`; a menu can be published before
 approval (customers still only see approved kitchens); orders can be `cancelled`.
+
+## Caching (Redis)
+
+Set `REDIS_URL` (for example the Render Key Value URL) to turn the cache on. Without it the server reads straight from MongoDB, and if Redis stops the server falls back to MongoDB by itself. `GET /health` shows `"cache": "ready"` when it is working and `"off"` when it is not set.
+
+| What | Key | Kept for | Cleared when |
+|---|---|---|---|
+| App settings (catalog) | `catalog` | 5 min | admin saves settings |
+| Master menu for the apps | `master-menu` | 5 min | admin adds, edits or deletes a section, item or package |
+| Approved kitchens list and each kitchen page | `kitchen:*` | 1 min | admin approves, rejects or deletes a kitchen, or changes the master menu |
+| App animations | `lotties` | 5 min | admin adds, edits or deletes one |
+
+Orders, accounts and anything private are never cached. Chef changes such as leave days show to customers within a minute; orders are always checked against fresh data.

@@ -10,6 +10,7 @@ import type { OrderExtra, TiffinOrder } from "../models/order.model.js";
 import { addDays, fromDateKey, getWeekStart, isDateKey, todayKey } from "../utils/date.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { asBody, requireNumber, requireOneOf, requireString } from "../utils/validators.js";
+import { cached } from "./cache.service.js";
 import { getMasterMenu } from "./masterMenu.service.js";
 import { toPublicPlans } from "./menuPlan.service.js";
 
@@ -43,7 +44,7 @@ export const listKitchens = async (query: Record<string, unknown>) => {
     const latitude = Number(query.lat);
     const longitude = Number(query.lng);
     const located = query.lat !== undefined && Number.isFinite(latitude) && Number.isFinite(longitude);
-    const kitchens = await getAllKitchens("approved");
+    const kitchens = await cached("kitchen:approved", 60, () => getAllKitchens("approved"));
     return kitchens
         .map((kitchen) => ({
             kitchen,
@@ -77,11 +78,12 @@ const getUpcomingDays = async (kitchen: Kitchen) => {
     });
 };
 
-export const getKitchenDetail = async (id: number) => {
-    const kitchen = await getApprovedKitchen(id);
-    const master = await getMasterMenu(true);
-    return { ...toListing(kitchen), days: await getUpcomingDays(kitchen), plans: toPublicPlans(kitchen, master) };
-};
+export const getKitchenDetail = (id: number) =>
+    cached(`kitchen:${id}`, 60, async () => {
+        const kitchen = await getApprovedKitchen(id);
+        const master = await getMasterMenu(true);
+        return { ...toListing(kitchen), days: await getUpcomingDays(kitchen), plans: toPublicPlans(kitchen, master) };
+    });
 
 /** The price of one tiffin from a menu plan, with any extras the customer ticked. */
 const priceFromPlan = async (kitchen: Kitchen, body: Record<string, unknown>, meal: string, foodType: string) => {
