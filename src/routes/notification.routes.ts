@@ -1,6 +1,7 @@
 import express from "express";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireAccess } from "../middleware/permission.middleware.js";
+import { uploadImage } from "../middleware/upload.middleware.js";
 import {
     getMyNotifications,
     listNotifications,
@@ -9,8 +10,11 @@ import {
     markRead,
     registerDevice,
     removeDevice,
+    resendNotification,
     sendNotification,
+    uploadNotificationImage,
 } from "../services/notification.service.js";
+import { parseId } from "../utils/validators.js";
 
 /** /api/devices: a signed-in phone tells the server it can receive push messages. */
 const devicesRouter = express.Router();
@@ -50,6 +54,12 @@ adminNotificationRouter.get("/recipients", async (_req, res) => {
 });
 adminNotificationRouter.post("/", async (req, res) => {
     res.status(201).json(await sendNotification(req.user.name, req.body));
+});
+adminNotificationRouter.post("/image", uploadImage("image"), async (req, res) => {
+    res.json(await uploadNotificationImage(req.file?.buffer));
+});
+adminNotificationRouter.post("/:id/resend", async (req, res) => {
+    res.status(201).json(await resendNotification(req.user.name, parseId(req.params.id)));
 });
 
 export { devicesRouter, inboxRouter, adminNotificationRouter };

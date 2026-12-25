@@ -10,7 +10,7 @@ const dryRun = process.env.PUSH_DRY_RUN === "true";
 export const pushIsOn = app !== null || dryRun;
 
 /** Sends one message to many phones. `badTokens` are phones that no longer exist and should be forgotten. */
-export const sendPush = async (tokens: string[], title: string, body: string, data: Record<string, string>) => {
+export const sendPush = async (tokens: string[], title: string, body: string, image: string, data: Record<string, string>) => {
     if (!app) {
         return { delivered: dryRun ? tokens.length : 0, failed: 0, badTokens: [] as string[] };
     }
@@ -18,7 +18,7 @@ export const sendPush = async (tokens: string[], title: string, body: string, da
     const badTokens: string[] = [];
     for (let start = 0; start < tokens.length; start += 500) {
         const batch = tokens.slice(start, start + 500);
-        const result = await getMessaging(app).sendEachForMulticast({ tokens: batch, notification: { title, body }, data, android: { priority: "high" } });
+        const result = await getMessaging(app).sendEachForMulticast({ tokens: batch, notification: { title, body, ...(image ? { imageUrl: image } : {}) }, data, android: { priority: "high" } });
         delivered += result.successCount;
         result.responses.forEach((response, index) => {
             const code = response.error?.code;

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { KitchenModel } from "../models/kitchen.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { DeviceTokenModel, NotificationModel, UserNotificationModel } from "../models/notification.schema.js";
@@ -5,6 +6,7 @@ import { TiffinOrderModel } from "../models/order.schema.js";
 import { UserModel } from "../models/user.schema.js";
 import { badRequest, notFound } from "../utils/http-error.js";
 import { asBody, optionalString, requireString } from "../utils/validators.js";
+import { uploadImageBuffer } from "./cloudinary.service.js";
 import { pushIsOn, sendPush } from "./push.service.js";
 
 // "User" is the role of customers who signed up before the GharSe apps
@@ -34,7 +36,7 @@ export const getMyNotifications = async (userId: number) => {
     ]);
     return {
         unread,
-        items: items.map((item) => ({ id: String(item._id), title: item.title, body: item.body, link: item.link, read: item.read, createdAt: item.createdAt })),
+        items: items.map((item) => ({ id: String(item._id), title: item.title, body: item.body, link: item.link, image: item.image ?? "", read: item.read, createdAt: item.createdAt })),
     };
 };
 
@@ -83,6 +85,8 @@ export const sendNotification = async (adminName: string, input: unknown) => {
     const title = requireString(body, "title", 2);
     const message = requireString(body, "body", 2);
     const link = optionalString(body, "link") ?? "";
+    const image = optionalString(body, "image") ?? "";
+    if (image && (!image.startsWith("https://") || image.length > 500)) throw badRequest("The image link must start with https://", { field: "image" });
     if (title.length > 65 || message.length > 240) throw badRequest("Title can be 65 letters and the message 240", { field: "body" });
     if (link && !LINK_PATTERN.test(link)) throw badRequest("This screen is not known", { field: "link" });
     if (!Array.isArray(body.userIds) || body.userIds.length === 0) throw badRequest("Choose at least one person", { field: "userIds" });
@@ -96,9 +100,9 @@ export const sendNotification = async (adminName: string, input: unknown) => {
     const id = (last?.id ?? 0) + 1;
 
     // Everyone gets it in the app. Phones get a push as well when push is set up.
-    await UserNotificationModel.insertMany(userIds.map((userId) => ({ notificationId: id, userId, title, body: message, link })));
+    await UserNotificationModel.insertMany(userIds.map((userId) => ({ notificationId: id, userId, title, body: message, link, image })));
     const devices = await DeviceTokenModel.find({ userId: { $in: userIds } }, { _id: 0, token: 1, userId: 1 }).lean();
-    const push = await sendPush(devices.map((device) => device.token), title, message, { link, notificationId: String(id) });
+    const push = await sendPush(devices.map((device) => device.token), title, message, image, { link, notificationId: String(id) });
     if (push.badTokens.length > 0) await DeviceTokenModel.deleteMany({ token: { $in: push.badTokens } });
 
     const withApp = new Set(devices.map((device) => device.userId)).size;
@@ -107,6 +111,7 @@ export const sendNotification = async (adminName: string, input: unknown) => {
         title,
         body: message,
         link,
+        image,
         audience: optionalString(body, "audience") ?? "",
         sentBy: adminName,
         recipients: userIds.length,
@@ -116,4 +121,25 @@ export const sendNotification = async (adminName: string, input: unknown) => {
     };
     await NotificationModel.create(history);
     return { ...history, pushOn: pushIsOn };
+};
+
+/** Sends an earlier notification again to the same people. It is recorded as a new send. */
+export const resendNotification = async (adminName: string, id: number) => {
+    const earlier = await NotificationModel.findOne({ id }).lean();
+    if (!earlier) throw notFound("Notification not found");
+    const userIds = await UserNotificationModel.distinct("userId", { notificationId: id });
+    return sendNotification(adminName, {
+        title: earlier.title,
+        body: earlier.body,
+        link: earlier.link,
+        image: earlier.image,
+        audience: `Resent · ${earlier.audience}`,
+        userIds,
+    });
+};
+
+/** Stores the picture for a notification and returns its https link. */
+export const uploadNotificationImage = async (buffer: Buffer | undefined) => {
+    if (!buffer) throw badRequest("Choose an image", { field: "image" });
+    return { url: await uploadImageBuffer(buffer, "nutriveda/notifications", randomUUID()) };
 };
