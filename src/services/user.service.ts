@@ -14,6 +14,8 @@ import type { JwtPayload } from "../models/user.model.js";
 import { error } from "console";
 import { sendEmail } from "./email.service.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { MOBILE_PATTERN } from "../utils/validators.js";
+import { isMobileTaken } from "./mobile.service.js";
 import { badRequest } from "../utils/http-error.js";
 
 
@@ -76,6 +78,13 @@ export const createUser = async (userDetails: any) => {
         return "Email Is Not Sting"
     } else if (!(userDetails.email).includes('@') || !(userDetails.email).includes('.')) {
         return "Email Is Not Valid"
+    }
+    if ((typeof userDetails.mobile === 'undefined') || userDetails.mobile == null || userDetails.mobile == "") {
+        return "Mobile Is Missing"
+    } else if (typeof userDetails.mobile !== 'string' || !MOBILE_PATTERN.test(userDetails.mobile)) {
+        return "Mobile Is Not Valid"
+    } else if (await isMobileTaken(userDetails.mobile)) {
+        return "Mobile Is Already Registered"
     }
     if ((typeof userDetails.password === 'undefined') || userDetails.password == null || userDetails.password == "") {
         return "password Is Missing"

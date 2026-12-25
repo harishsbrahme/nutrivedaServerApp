@@ -38,3 +38,7 @@ export const getMaxOrderId = async (): Promise<number> => {
 export const createOrders = async (orders: TiffinOrder[]) => {
     return TiffinOrderModel.insertMany(orders);
 }
+
+export const cancelScheduledOrdersOfKitchen = async (kitchenId: number) => {
+    return TiffinOrderModel.updateMany({ kitchenId, status: "scheduled" }, { $set: { status: "cancelled" } });
+}

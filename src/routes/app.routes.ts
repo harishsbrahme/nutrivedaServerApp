@@ -8,7 +8,7 @@ import { requireRole } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { loginWithMobile, register } from "../services/account.service.js";
-import { createDish, createLottie, deleteDish, deleteLottie, getSummary, listActiveLotties, listDishes, listLotties, listOrders, listUsers, updateDish, updateLottie } from "../services/admin.service.js";
+import { createDish, createLottie, deleteDish, deleteLottie, deleteUser, getSummary, listActiveLotties, listDishes, listLotties, listOrders, listUsers, updateDish, updateLottie } from "../services/admin.service.js";
 import { getCatalog, saveCatalog } from "../services/catalog.service.js";
 import { cancelOrder, getKitchenDetail, getMyOrders, listKitchens, placeOrder } from "../services/marketplace.service.js";
 import * as onboarding from "../services/onboarding.service.js";
@@ -87,6 +87,10 @@ adminRouter.get("/orders", requireAccess("orders"), async (req, res) => {
 });
 adminRouter.get("/users", requireAccess("users"), async (_req, res) => {
     res.json(await listUsers());
+});
+adminRouter.delete("/users/:id", requireAccess("users"), async (req, res) => {
+    await deleteUser(parseId(req.params.id));
+    res.status(204).end();
 });
 adminRouter.get("/dishes", requireAccess("menu"), async (_req, res) => {
     res.json(await listDishes());

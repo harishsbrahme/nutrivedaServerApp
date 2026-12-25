@@ -12,3 +12,7 @@ export const saveWeeklyMenu = async (menu: WeeklyMenu) => {
         { new: true, upsert: true, runValidators: true },
     ).lean<WeeklyMenu>();
 }
+
+export const deleteMenusOfKitchen = async (kitchenId: number) => {
+    return WeeklyMenuModel.deleteMany({ kitchenId });
+}

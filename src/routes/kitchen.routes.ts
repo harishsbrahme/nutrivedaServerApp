@@ -1,5 +1,6 @@
 import express from "express";
 import {
+    deleteKitchen,
     getAllKitchens,
     getMyKitchen,
     registerKitchen,
@@ -28,4 +29,5 @@ router.put("/setPause", ...chefOnly, setPause);
 router.put("/saveMealPlans", ...chefOnly, saveMealPlans);
 router.get("/getAllKitchens", authMiddleware, requireAccess("kitchens"), getAllKitchens);
 router.put("/updateKitchenStatus/:id", authMiddleware, requireAccess("kitchens"), updateKitchenStatus);
+router.delete("/deleteKitchen/:id", authMiddleware, requireAccess("kitchens"), deleteKitchen);
 export { router };

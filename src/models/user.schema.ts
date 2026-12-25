@@ -18,7 +18,9 @@ const userSchema=new Schema({
     mobile:{
         type:String,
         unique: true,
-        sparse: true
+        sparse: true,
+        // Customers always have a phone number. Admins and older chefs may sign in with email only
+        required: function (this: { role?: string }) { return this.role === 'User' || this.role === 'Customer'; }
     },
      password:{
         type:String,

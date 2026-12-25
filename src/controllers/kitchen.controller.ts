@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+    deleteKitchen as DeleteKitchen,
     getAllKitchens as GetAllKitchens,
     getKitchenForOwner as GetKitchenForOwner,
     registerKitchen as RegisterKitchen,
@@ -53,4 +54,9 @@ export async function setPause(req: Request, res: Response) {
 
 export async function saveMealPlans(req: Request, res: Response) {
     res.status(200).json(await SaveMealPlans(req.user.id, req.body));
+}
+
+export async function deleteKitchen(req: Request, res: Response) {
+    await DeleteKitchen(parseId(req.params.id));
+    res.status(204).end();
 }

@@ -56,10 +56,13 @@ export const listOrders = async (query: Record<string, unknown>) => {
     return orders.map(({ _id, __v, ...order }) => ({ ...order, kitchenName: names.get(order.kitchenId) ?? `Kitchen ${order.kitchenId}` }));
 };
 
-/** All accounts without passwords or reset tokens, with how many orders each customer placed. */
+// "User" is the role of customers who signed up before the GharSe apps
+const CUSTOMER_ROLES = ["Customer", "User"];
+
+/** Customers only (chefs are in Kitchens, admins in Admin access), with how many orders each placed. */
 export const listUsers = async () => {
     const [users, counts] = await Promise.all([
-        UserModel.find({}, { _id: 0, id: 1, name: 1, email: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
+        UserModel.find({ role: { $in: CUSTOMER_ROLES } }, { _id: 0, id: 1, name: 1, email: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
         TiffinOrderModel.aggregate<{ _id: number; count: number }>([
             { $match: { customerId: { $ne: null } } },
             { $group: { _id: "$customerId", count: { $sum: 1 } } },
@@ -67,6 +70,16 @@ export const listUsers = async () => {
     ]);
     const orders = new Map(counts.map((c) => [c._id, c.count]));
     return users.map((user) => ({ ...user, orders: orders.get(user.id) ?? 0 }));
+};
+
+export const deleteUser = async (id: number) => {
+    const user = await UserModel.findOne({ id }).lean();
+    if (!user) throw notFound("User not found");
+    if (!CUSTOMER_ROLES.includes(user.role)) {
+        throw badRequest("Only customers can be deleted here. Delete a chef from Kitchens, or remove an admin in Admin access.");
+    }
+    await TiffinOrderModel.updateMany({ customerId: id, status: "scheduled" }, { $set: { status: "cancelled" } });
+    await UserModel.deleteOne({ id });
 };
 
 export const listDishes = () => DishModel.find({}, { _id: 0, __v: 0 }).sort({ type: 1, name: 1 }).lean();

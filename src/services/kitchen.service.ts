@@ -7,6 +7,7 @@ import {
 } from "../daos/user.dao.js";
 import {
     createKitchen as CreateKitchen,
+    deleteKitchen as DeleteKitchen,
     getAllKitchens as GetAllKitchens,
     getKitchenById as GetKitchenById,
     getKitchenByOwnerId as GetKitchenByOwnerId,
@@ -14,7 +15,9 @@ import {
     clearKitchenPause as ClearKitchenPause,
     updateKitchen as UpdateKitchen,
 } from "../daos/kitchen.dao.js";
+import { deleteMenusOfKitchen as DeleteMenusOfKitchen } from "../daos/menu.dao.js";
 import {
+    cancelScheduledOrdersOfKitchen as CancelScheduledOrdersOfKitchen,
     restoreSkippedOrdersForDay as RestoreSkippedOrdersForDay,
     skipOrdersForDay as SkipOrdersForDay,
 } from "../daos/order.dao.js";
@@ -247,4 +250,16 @@ export const saveMealPlans = async (ownerId: number, input: unknown) => {
     }
     const kitchen = await getKitchenForOwner(ownerId);
     return UpdateKitchen(kitchen.id, { mealPlans });
+}
+
+/** Removes the kitchen, its menus and the chef's login. Upcoming orders are cancelled; past orders stay for the records. */
+export const deleteKitchen = async (id: number) => {
+    const kitchen = await GetKitchenById(id);
+    if (!kitchen) {
+        throw notFound("Kitchen Not Found");
+    }
+    await CancelScheduledOrdersOfKitchen(id);
+    await DeleteMenusOfKitchen(id);
+    await DeleteKitchen(id);
+    await DeleteUserById(kitchen.ownerId);
 }

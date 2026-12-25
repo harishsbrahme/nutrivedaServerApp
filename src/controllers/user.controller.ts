@@ -38,9 +38,11 @@ export async function createUser(req: Request, res: Response) {
         if (value === "Id Is Missing" || value === "Name Is Missing" || value === "Email Is Missing" ||
             value === "Id Is Not A Number" || value === "Name Is Not Sting" || value === "Email Is Not Sting" ||
             value === "Name should contain only letters" || value === "password Is Missing" || value === "password Is Not Sting" ||
-            value === "password Is Too Short"
+            value === "password Is Too Short" || value === "Mobile Is Missing" || value === "Mobile Is Not Valid"
         ) {
             res.status(400).send(value);
+        } else if (value === "Mobile Is Already Registered") {
+            res.status(409).send(value);
         } else {
             res.status(201).send(value);
         }
