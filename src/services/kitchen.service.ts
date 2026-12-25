@@ -30,6 +30,7 @@ import {
 } from "../models/kitchen.model.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { assertMobileFree } from "./mobile.service.js";
 import { isDateKey, todayKey } from "../utils/date.js";
 import {
     asBody,
@@ -108,6 +109,7 @@ export const registerKitchen = async (input: unknown) => {
     if (await GetUserByEmail(email)) {
         throw conflict("Email is already registered");
     }
+    await assertMobileFree(details.mobile);
 
     const userId = (await GetMaxUserId()) + 1;
     const user = await CreateUser({
@@ -146,6 +148,7 @@ export const getKitchenForOwner = async (ownerId: number): Promise<Kitchen> => {
 export const updateMyKitchen = async (ownerId: number, input: unknown) => {
     const kitchen = await getKitchenForOwner(ownerId);
     const details = parseKitchenDetails(input);
+    await assertMobileFree(details.mobile, ownerId);
     return UpdateKitchen(kitchen.id, details);
 }
 

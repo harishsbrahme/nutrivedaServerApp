@@ -5,6 +5,7 @@ import { UserModel } from "../models/user.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { badRequest, conflict, unauthorized } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { assertMobileFree } from "./mobile.service.js";
 import { asBody, MOBILE_PATTERN, optionalString, requireOneOf, requireString } from "../utils/validators.js";
 
 interface Account {
@@ -45,9 +46,7 @@ export const register = async (input: unknown) => {
     const mobile = parseMobile(body);
     const password = requireString(body, "password", 8);
 
-    if (await UserModel.exists({ mobile })) {
-        throw conflict("This mobile number is already registered");
-    }
+    await assertMobileFree(mobile);
     const name = `${firstName} ${surname}`.trim();
     const user = { id: (await getMaxUserId()) + 1, name, mobile, role, password: await bcrypt.hash(password, 10) };
     await createUser(user);
