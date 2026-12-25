@@ -1,7 +1,7 @@
 /** The kitchen master menu: read by the apps, edited by admins; and the menu plans each chef builds from it. */
 import express from "express";
 import { authMiddleware } from "../middleware/auth.middleware.js";
-import { authorizationMiddleware } from "../middleware/authorization.middleware.js";
+import { requireAccess } from "../middleware/permission.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
 import { CHEF_ROLE } from "../models/kitchen.model.js";
 import {
@@ -27,7 +27,7 @@ masterMenuRouter.get("/", async (_req, res) => {
 
 /** /api/admin/master-menu: everything, including hidden entries, with add, edit and delete. */
 const adminMasterMenuRouter = express.Router();
-adminMasterMenuRouter.use(authMiddleware, authorizationMiddleware);
+adminMasterMenuRouter.use(authMiddleware, requireAccess("menu"));
 adminMasterMenuRouter.get("/", async (_req, res) => {
     res.json(await getMasterMenu(false));
 });

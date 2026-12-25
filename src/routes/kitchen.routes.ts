@@ -11,7 +11,7 @@ import {
     uploadCertificate,
 } from "../controllers/kitchen.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
-import { authorizationMiddleware } from "../middleware/authorization.middleware.js";
+import { requireAccess } from "../middleware/permission.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { CHEF_ROLE } from "../models/kitchen.model.js";
@@ -26,6 +26,6 @@ router.post("/uploadCertificate", ...chefOnly, uploadImage("certificate"), uploa
 router.post("/setLeave", ...chefOnly, setLeave);
 router.put("/setPause", ...chefOnly, setPause);
 router.put("/saveMealPlans", ...chefOnly, saveMealPlans);
-router.get("/getAllKitchens", authMiddleware, authorizationMiddleware, getAllKitchens);
-router.put("/updateKitchenStatus/:id", authMiddleware, authorizationMiddleware, updateKitchenStatus);
+router.get("/getAllKitchens", authMiddleware, requireAccess("kitchens"), getAllKitchens);
+router.put("/updateKitchenStatus/:id", authMiddleware, requireAccess("kitchens"), updateKitchenStatus);
 export { router };

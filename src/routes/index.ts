@@ -7,6 +7,7 @@ import { router as OrderRouter } from "./order.routes.js";
 import { router as EarningRouter } from "./earning.routes.js";
 import { adminRouter, authRouter, catalogRouter, marketplaceRouter, onboardingRouter } from "./app.routes.js";
 import { adminMasterMenuRouter, masterMenuRouter, menuPlanRouter } from "./masterMenu.routes.js";
+import { adminAccessRouter } from "./adminAccess.routes.js";
 const router = express.Router();
 
 router.use("/api/users",userRouter);
@@ -15,6 +16,7 @@ router.use("/api/kitchens", KitchenRouter);
 router.use("/api/menus", MenuRouter);
 router.use("/api/orders", OrderRouter);
 router.use("/api/earnings", EarningRouter);
+router.use("/api/admin/access", adminAccessRouter);
 router.use("/api/master-menu", masterMenuRouter);
 router.use("/api/admin/master-menu", adminMasterMenuRouter);
 router.use("/api/menu-plans", menuPlanRouter);

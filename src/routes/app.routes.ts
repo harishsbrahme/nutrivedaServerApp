@@ -3,11 +3,12 @@ import express, { type Response } from "express";
 import { REFRESH_COOKIE_OPTIONS } from "../controllers/auth-cookie.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { authorizationMiddleware } from "../middleware/authorization.middleware.js";
+import { requireAccess } from "../middleware/permission.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { loginWithMobile, register } from "../services/account.service.js";
-import { getSummary } from "../services/admin.service.js";
+import { createDish, createLottie, deleteDish, deleteLottie, getSummary, listActiveLotties, listDishes, listLotties, listOrders, listUsers, updateDish, updateLottie } from "../services/admin.service.js";
 import { getCatalog, saveCatalog } from "../services/catalog.service.js";
 import { cancelOrder, getKitchenDetail, getMyOrders, listKitchens, placeOrder } from "../services/marketplace.service.js";
 import * as onboarding from "../services/onboarding.service.js";
@@ -26,7 +27,7 @@ const catalogRouter = express.Router();
 catalogRouter.get("/", async (_req, res) => {
     res.json(await getCatalog());
 });
-catalogRouter.put("/", authMiddleware, authorizationMiddleware, async (req, res) => {
+catalogRouter.put("/", authMiddleware, requireAccess("settings"), async (req, res) => {
     res.json(await saveCatalog(req.body));
 });
 
@@ -56,6 +57,9 @@ onboardingRouter.post("/submit", async (req, res) => {
 
 const marketplaceRouter = express.Router();
 const customerOnly = [authMiddleware, requireRole(CUSTOMER_ROLE)];
+marketplaceRouter.get("/lotties", async (_req, res) => {
+    res.json(await listActiveLotties());
+});
 marketplaceRouter.get("/kitchens", async (req, res) => {
     res.json(await listKitchens(req.query));
 });
@@ -73,8 +77,42 @@ marketplaceRouter.put("/orders/:id/cancel", ...customerOnly, async (req, res) =>
 });
 
 const adminRouter = express.Router();
-adminRouter.get("/summary", authMiddleware, authorizationMiddleware, async (_req, res) => {
+adminRouter.get("/summary", authMiddleware, requireAccess("dashboard"), async (_req, res) => {
     res.json(await getSummary());
+});
+
+adminRouter.use(authMiddleware, authorizationMiddleware);
+adminRouter.get("/orders", requireAccess("orders"), async (req, res) => {
+    res.json(await listOrders(req.query));
+});
+adminRouter.get("/users", requireAccess("users"), async (_req, res) => {
+    res.json(await listUsers());
+});
+adminRouter.get("/dishes", requireAccess("menu"), async (_req, res) => {
+    res.json(await listDishes());
+});
+adminRouter.post("/dishes", requireAccess("menu"), async (req, res) => {
+    res.status(201).json(await createDish(req.body));
+});
+adminRouter.put("/dishes/:id", requireAccess("menu"), async (req, res) => {
+    res.json(await updateDish(parseId(req.params.id), req.body));
+});
+adminRouter.get("/lotties", requireAccess("animations"), async (_req, res) => {
+    res.json(await listLotties());
+});
+adminRouter.post("/lotties", requireAccess("animations"), async (req, res) => {
+    res.status(201).json(await createLottie(req.body));
+});
+adminRouter.put("/lotties/:id", requireAccess("animations"), async (req, res) => {
+    res.json(await updateLottie(parseId(req.params.id), req.body));
+});
+adminRouter.delete("/lotties/:id", requireAccess("animations"), async (req, res) => {
+    await deleteLottie(parseId(req.params.id));
+    res.status(204).end();
+});
+adminRouter.delete("/dishes/:id", requireAccess("menu"), async (req, res) => {
+    await deleteDish(parseId(req.params.id));
+    res.status(204).end();
 });
 
 export { authRouter, catalogRouter, onboardingRouter, marketplaceRouter, adminRouter };

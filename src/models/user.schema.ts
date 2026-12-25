@@ -29,6 +29,11 @@ const userSchema=new Schema({
         required:true,
         default:'User'
     },
+    // Admin access such as "kitchens:edit". Missing means full access
+    permissions:{
+        type:[String],
+        default:undefined
+    },
     resetToken:{
         type:String,
     },
