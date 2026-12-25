@@ -9,6 +9,7 @@ import { adminRouter, authRouter, catalogRouter, marketplaceRouter, onboardingRo
 import { adminMasterMenuRouter, masterMenuRouter, menuPlanRouter } from "./masterMenu.routes.js";
 import { adminAccessRouter } from "./adminAccess.routes.js";
 import { redis } from "../config/redis.js";
+import { pushIsOn } from "../services/push.service.js";
 import { adminNotificationRouter, devicesRouter, inboxRouter } from "./notification.routes.js";
 const router = express.Router();
 
@@ -36,7 +37,7 @@ router.get("/",(req,res)=>{
 });
 
 router.get("/health", (req, res) => {
-    res.json({ status: "OK", service: "nutrivedaserver", cache: redis?.status ?? "off" });
+    res.json({ status: "OK", service: "nutrivedaserver", cache: redis?.status ?? "off", push: pushIsOn ? "on" : "off" });
 });
 
 export { router };
