@@ -19,15 +19,18 @@ const parseEmail = (body: Record<string, unknown>) => {
     return email;
 };
 
-export const emailInUse = (email: string, role: string) =>
-    (role === CHEF_ROLE ? ChefModel : CustomerModel).exists({ email: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") });
+export const emailInUse = (email: string, role: string, exceptId?: number) =>
+    (role === CHEF_ROLE ? ChefModel : CustomerModel).exists({
+        email: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+        ...(exceptId === undefined ? {} : { id: { $ne: exceptId } }),
+    });
 
 /** Sends a 6 digit code to the email. Asking again within 30 seconds is refused. */
-export const sendEmailOtp = async (input: unknown) => {
+export const sendEmailOtp = async (input: unknown, ownerId?: number) => {
     const body = asBody(input);
     const email = parseEmail(body);
     const role = requireOneOf(body, "role", [CHEF_ROLE, CUSTOMER_ROLE] as const);
-    if (await emailInUse(email, role)) throw conflict("This email is already registered");
+    if (await emailInUse(email, role, ownerId)) throw conflict("This email is already registered");
 
     const last = await EmailOtpModel.findOne({ email, role }).lean();
     if (last && Date.now() - last.sentAt.getTime() < RESEND_SECONDS * 1000) {
@@ -74,3 +77,35 @@ export const assertEmailVerified = (email: string, role: string, emailToken: str
 };
 
 export const parseVerifiedEmail = parseEmail;
+
+/** The signed-in chef or customer. Old customers are saved with the role "User". */
+const myTable = (user: { id: number; role: string }) => {
+    const role = user.role === CHEF_ROLE ? CHEF_ROLE : user.role === CUSTOMER_ROLE || user.role === "User" ? CUSTOMER_ROLE : undefined;
+    if (!role) throw badRequest("Only chefs and customers have an email to verify");
+    return { role, table: role === CHEF_ROLE ? ChefModel : CustomerModel };
+};
+
+export const getMyEmail = async (user: { id: number; role: string }) => {
+    const { table } = myTable(user);
+    const me = await table.findOne({ id: user.id }).lean();
+    return { email: me?.email ?? "", emailVerified: Boolean(me?.emailVerified) };
+};
+
+/** Sends a code to the email in the request, or to the one already saved on the account. */
+export const sendMyEmailOtp = async (user: { id: number; role: string }, input: unknown) => {
+    const { role } = myTable(user);
+    const body = asBody(input);
+    const email = typeof body.email === "string" && body.email ? body.email : (await getMyEmail(user)).email;
+    return sendEmailOtp({ email, role }, user.id);
+};
+
+/** Checks the code, then saves the email on the account as verified. */
+export const verifyMyEmailOtp = async (user: { id: number; role: string }, input: unknown) => {
+    const { role, table } = myTable(user);
+    const body = asBody(input);
+    const email = parseEmail(body);
+    await verifyEmailOtp({ email, role, code: body.code });
+    if (await emailInUse(email, role, user.id)) throw conflict("This email is already registered");
+    await table.updateOne({ id: user.id }, { email, emailVerified: true });
+    return { email, emailVerified: true };
+};

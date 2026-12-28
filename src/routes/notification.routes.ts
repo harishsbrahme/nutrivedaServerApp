@@ -3,6 +3,8 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireAccess } from "../middleware/permission.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import {
+    clearNotifications,
+    deleteNotification,
     getMyNotifications,
     listNotifications,
     listRecipients,
@@ -36,6 +38,14 @@ inboxRouter.get("/", async (req, res) => {
 });
 inboxRouter.put("/read-all", async (req, res) => {
     await markAllRead(req.user.id);
+    res.status(204).end();
+});
+inboxRouter.delete("/", async (req, res) => {
+    await clearNotifications(req.user.id);
+    res.status(204).end();
+});
+inboxRouter.delete("/:id", async (req, res) => {
+    await deleteNotification(req.user.id, String(req.params.id));
     res.status(204).end();
 });
 inboxRouter.put("/:id/read", async (req, res) => {

@@ -45,6 +45,16 @@ export const markRead = async (userId: number, id: string) => {
     if (!found) throw notFound("Notification not found");
 };
 
+export const deleteNotification = async (userId: number, id: string) => {
+    if (!/^[a-f\d]{24}$/i.test(id)) throw notFound("Notification not found");
+    const found = await UserNotificationModel.findOneAndDelete({ _id: id, userId });
+    if (!found) throw notFound("Notification not found");
+};
+
+export const clearNotifications = async (userId: number) => {
+    await UserNotificationModel.deleteMany({ userId });
+};
+
 export const markAllRead = async (userId: number) => {
     await UserNotificationModel.updateMany({ userId, read: false }, { read: true });
 };
