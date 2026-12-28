@@ -16,7 +16,7 @@ import {
     updatePackage,
     updateSection,
 } from "../services/masterMenu.service.js";
-import { deletePlan, listPlans, savePlan } from "../services/menuPlan.service.js";
+import { deletePlan, listPlans, savePlan, setPlanActive } from "../services/menuPlan.service.js";
 import { parseId } from "../utils/validators.js";
 
 /** GET /api/master-menu: active sections, items and packages for the mobile apps. */
@@ -70,6 +70,9 @@ menuPlanRouter.get("/", async (req, res) => {
 });
 menuPlanRouter.put("/", async (req, res) => {
     res.json(await savePlan(req.user.id, req.body));
+});
+menuPlanRouter.put("/:key/active", async (req, res) => {
+    res.json(await setPlanActive(req.user.id, String(req.params.key), req.body));
 });
 menuPlanRouter.delete("/:key", async (req, res) => {
     res.json(await deletePlan(req.user.id, String(req.params.key)));

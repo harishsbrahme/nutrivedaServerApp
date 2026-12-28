@@ -11,6 +11,7 @@ const tiffinOrderSchema = new Schema(
         packageName: { type: String },
         extras: { type: [{ name: String, count: Number, price: Number, _id: false }], default: undefined },
         customerName: { type: String, required: true },
+        customerMobile: { type: String },
         address: { type: String, required: true },
         date: { type: String, required: true },
         meal: { type: String, enum: MEALS, required: true },

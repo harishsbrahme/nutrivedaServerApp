@@ -78,6 +78,7 @@ const menuPlanSchema = new Schema(
         selections: { type: Schema.Types.Mixed, default: {} },
         quantities: { type: Schema.Types.Mixed, default: {} },
         price: { type: Number, required: true },
+        active: { type: Boolean, default: true },
         addons: {
             type: [{ ref: String, enabled: Boolean, qty: Number, price: Number, _id: false }],
             default: [],

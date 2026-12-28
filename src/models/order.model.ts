@@ -1,6 +1,8 @@
 import type { DishType, Meal } from "./menu.model.js";
 
-export const ORDER_STATUSES = ["scheduled", "delivered", "skipped", "cancelled"] as const;
+// "scheduled" is a new order waiting for the chef. Then: preparing, out for delivery, delivered.
+// The chef can reject a new order; the customer can cancel one that is still new.
+export const ORDER_STATUSES = ["scheduled", "preparing", "out", "delivered", "skipped", "cancelled", "rejected"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export interface OrderExtra {
@@ -19,6 +21,8 @@ export interface TiffinOrder {
     packageName?: string;
     extras?: OrderExtra[];
     customerName: string;
+    /** Shown only to the kitchen that must deliver the order. */
+    customerMobile?: string;
     address: string;
     date: string;
     meal: Meal;

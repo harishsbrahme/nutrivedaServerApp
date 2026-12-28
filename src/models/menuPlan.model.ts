@@ -30,6 +30,8 @@ export interface MenuPlan {
     /** Item id -> pieces included in the meal (quantity sections such as breads). */
     quantities: Record<string, number>;
     price: number;
+    /** Switched off by the chef: not shown to customers, but kept. */
+    active?: boolean;
     addons: PlanAddon[];
     specials: PlanSpecial[];
 }

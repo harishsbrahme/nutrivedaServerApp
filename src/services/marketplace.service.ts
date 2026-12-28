@@ -138,7 +138,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
         kitchenId: kitchen.id,
         date,
         meal,
-        status: { $in: ["scheduled", "delivered"] },
+        status: { $in: ["scheduled", "preparing", "out", "delivered"] },
     });
     const capacity =
         (meal === "lunch" ? kitchen.profile?.lunchCapacity : kitchen.profile?.dinnerCapacity) || kitchen.maxTiffinsPerMeal;
@@ -146,7 +146,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
         throw conflict("This meal is fully booked");
     }
 
-    const customer = await UserModel.findOne({ id: customerId, role: CUSTOMER_ROLE }).lean<{ name: string }>();
+    const customer = await UserModel.findOne({ id: customerId, role: CUSTOMER_ROLE }).lean<{ name: string; mobile?: string }>();
     const price = planned?.price ?? (foodType === "nonVeg" ? (kitchen.nonVegPrice ?? kitchen.vegPrice) : kitchen.vegPrice);
     const firstId = (await getMaxOrderId()) + 1;
     const orders: TiffinOrder[] = Array.from({ length: quantity }, (_, index) => ({
@@ -154,6 +154,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
         kitchenId: kitchen.id,
         customerId,
         customerName: customer!.name,
+        ...(customer!.mobile ? { customerMobile: customer!.mobile } : {}),
         address,
         date,
         meal,

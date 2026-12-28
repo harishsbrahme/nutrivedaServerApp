@@ -82,9 +82,20 @@ export const savePlan = async (ownerId: number, input: unknown) => {
     const addons = parseAddons(body.addons, master, diet);
     const specials = parseSpecials(body.specials);
 
-    const plan: MenuPlan = { key: planKey(shift, diet, packageId), shift, diet, packageId, selections, quantities, price, addons, specials };
+    const existing = (kitchen.menuPlans ?? []).find((entry) => entry.key === planKey(shift, diet, packageId));
+    const plan: MenuPlan = { key: planKey(shift, diet, packageId), shift, diet, packageId, selections, quantities, price, active: existing?.active ?? true, addons, specials };
     const menuPlans = [...(kitchen.menuPlans ?? []).filter((existing) => existing.key !== plan.key), plan];
     return updateKitchen(kitchen.id, { menuPlans, menuPublished: true });
+};
+
+/** Switches a menu on or off without losing it. */
+export const setPlanActive = async (ownerId: number, key: string, input: unknown) => {
+    const active = asBody(input).active;
+    if (typeof active !== "boolean") throw badRequest("active must be true or false", { field: "active" });
+    const kitchen = await getKitchenForOwner(ownerId);
+    const plans = kitchen.menuPlans ?? [];
+    if (!plans.some((plan) => plan.key === key)) throw notFound("Menu not found");
+    return updateKitchen(kitchen.id, { menuPlans: plans.map((plan) => (plan.key === key ? { ...plan, active } : plan)) });
 };
 
 export const deletePlan = async (ownerId: number, key: string) => {
@@ -137,7 +148,7 @@ const parseSpecials = (value: unknown): PlanSpecial[] => {
 
 /** A plan the way a customer sees it: names instead of ids, only what is still on the master menu. */
 export const toPublicPlans = (kitchen: Kitchen, master: MasterMenu) =>
-    (kitchen.menuPlans ?? []).flatMap((plan) => {
+    (kitchen.menuPlans ?? []).filter((plan) => plan.active !== false).flatMap((plan) => {
         const pack = master.packages.find((entry) => entry.id === plan.packageId);
         if (!pack) return [];
         const sections = master.sections.flatMap((section) => {
