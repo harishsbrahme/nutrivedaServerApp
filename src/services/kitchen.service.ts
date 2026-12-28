@@ -26,6 +26,8 @@ import {
     KITCHEN_FOOD_TYPES,
     KITCHEN_MEALS,
     KITCHEN_STATUSES,
+    REVIEW_SECTIONS,
+    type ReviewIssue,
     type Kitchen,
     type KitchenPause,
     type KitchenStatus,
@@ -194,12 +196,25 @@ export const getAllKitchens = async (status: unknown) => {
     return GetAllKitchens(status as KitchenStatus | undefined);
 }
 
+/** The admin's decision. "changes" needs a list of what to fix; "rejected" may carry a reason. */
 export const updateKitchenStatus = async (id: number, input: unknown) => {
-    const status = requireOneOf(asBody(input), "status", KITCHEN_STATUSES);
+    const body = asBody(input);
+    const status = requireOneOf(body, "status", KITCHEN_STATUSES);
     if (!(await GetKitchenById(id))) {
         throw notFound("Kitchen Not Found");
     }
-    const kitchen = await UpdateKitchen(id, { status });
+    const issues = Array.isArray(body.issues) ? body.issues : [];
+    if (status === "changes" && (issues.length === 0 || issues.length > 10)) throw badRequest("Add 1 to 10 things to fix", { field: "issues" });
+    const reviewIssues: ReviewIssue[] =
+        status === "changes"
+            ? issues.map((entry) => {
+                  const row = asBody(entry);
+                  return { title: requireString(row, "title", 2), message: requireString(row, "message", 2), section: requireOneOf(row, "section", REVIEW_SECTIONS) };
+              })
+            : [];
+    const statusReason = status === "rejected" ? (optionalString(body, "reason") ?? "") : "";
+    if (statusReason.length > 200) throw badRequest("The reason can be 200 letters", { field: "reason" });
+    const kitchen = await UpdateKitchen(id, { status, reviewIssues, statusReason });
     await clearCache("kitchen");
     return kitchen;
 }

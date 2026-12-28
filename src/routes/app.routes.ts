@@ -51,6 +51,9 @@ onboardingRouter.put("/speciality", async (req, res) => {
 onboardingRouter.put("/payment", async (req, res) => {
     res.json(await onboarding.savePayment(req.user.id, req.body));
 });
+onboardingRouter.post("/go-live", async (req, res) => {
+    res.json(await onboarding.goLive(req.user.id));
+});
 onboardingRouter.post("/submit", async (req, res) => {
     res.json(await onboarding.submitApplication(req.user.id));
 });

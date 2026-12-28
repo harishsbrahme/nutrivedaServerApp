@@ -1,14 +1,17 @@
 import { updateKitchen } from "../daos/kitchen.dao.js";
 import { getCatalog } from "./catalog.service.js";
+import { getMasterMenu } from "./masterMenu.service.js";
 import { getKitchenForOwner } from "./kitchen.service.js";
 import { uploadPrivateImage } from "./cloudinary.service.js";
-import { DOCUMENT_SLOTS, type DocumentSlot, type Kitchen } from "../models/kitchen.model.js";
+import { DOCUMENT_SLOTS, PACKAGING_TYPES, type DocumentSlot, type Kitchen, type OperatingDay } from "../models/kitchen.model.js";
 import { badRequest } from "../utils/http-error.js";
 import {
     asBody,
     FSSAI_PATTERN,
+    MOBILE_PATTERN,
     optionalString,
     requireNumber,
+    requireOneOf,
     requireString,
     requireStringArray,
     UPI_PATTERN,
@@ -25,8 +28,10 @@ const update = async (ownerId: number, changes: Partial<Kitchen>) => {
     return updateKitchen(kitchen.id, changes);
 };
 
-export const savePersonal = (ownerId: number, input: unknown) => {
+export const savePersonal = async (ownerId: number, input: unknown) => {
     const body = asBody(input);
+    const kitchenName = optionalString(body, "kitchenName");
+    if (kitchenName !== undefined && kitchenName.length < 2) throw badRequest("Kitchen name is required", { field: "kitchenName" });
     const firstName = requireString(body, "firstName", 2);
     const surname = requireString(body, "surname");
     const address = requireString(body, "address", 5);
@@ -41,6 +46,7 @@ export const savePersonal = (ownerId: number, input: unknown) => {
     if (hasFssai && !FSSAI_PATTERN.test(fssaiNumber)) {
         throw badRequest("FSSAI number must be 14 digits", { field: "fssaiNumber" });
     }
+    const kitchen = await getKitchenForOwner(ownerId);
     return update(ownerId, {
         firstName,
         surname,
@@ -48,6 +54,7 @@ export const savePersonal = (ownerId: number, input: unknown) => {
         location: { latitude, longitude, address },
         hasFssai,
         fssaiNumber: hasFssai ? fssaiNumber : "",
+        ...(kitchenName ? { profile: { ...(kitchen.profile ?? noProfile), kitchenName } } : {}),
     });
 };
 
@@ -66,10 +73,13 @@ export const saveDocument = async (ownerId: number, slot: string, buffer: Buffer
     });
 };
 
+const noProfile = { foodTypes: [], cookingStyles: [], mealsServed: [], lunchCapacity: 0, dinnerCapacity: 0, pricing: {} };
+
 /** Saves the kitchen step, keeping the older summary fields in step for orders and menus. */
 export const saveKitchenProfile = async (ownerId: number, input: unknown) => {
     const body = asBody(input);
-    const catalog = await getCatalog();
+    const kitchen = await getKitchenForOwner(ownerId);
+    const [catalog, master] = await Promise.all([getCatalog(), getMasterMenu(true)]);
     const pick = (field: string, allowed: string[]) => {
         const chosen = [...new Set(requireStringArray(body, field))].filter((key) => allowed.includes(key));
         if (chosen.length === 0) {
@@ -77,21 +87,52 @@ export const saveKitchenProfile = async (ownerId: number, input: unknown) => {
         }
         return chosen;
     };
-    const kitchenName = requireString(body, "kitchenName", 2);
+    const kitchenName = optionalString(body, "kitchenName") ?? kitchen.profile?.kitchenName;
+    if (!kitchenName) throw badRequest("Kitchen name is required", { field: "kitchenName" });
     const description = optionalString(body, "description");
     const foodTypes = pick("foodTypes", catalog.foodTypes.map((item) => item.key));
     const cookingStyles = pick("cookingStyles", catalog.cookingStyles.map((item) => item.key));
-    const mealsServed = pick("mealsServed", catalog.meals.map((item) => item.key));
-    const deliveryRadiusKm = requireNumber(body, "deliveryRadiusKm", 0.5);
-    const lunch = mealsServed.includes("lunch");
-    const dinner = mealsServed.includes("dinner");
-    const lunchCapacity = lunch ? requireNumber(body, "lunchCapacity", 1) : 0;
-    const dinnerCapacity = dinner ? requireNumber(body, "dinnerCapacity", 1) : 0;
-    const prices = asBody(body.pricing);
-    const pricing = Object.fromEntries(foodTypes.map((key) => [key, requireNumber(prices, key, 1)]));
 
+    const packageIds = master.packages.map((pack) => pack.id);
+    const servedPackages = [...new Set(asList(body.servedPackages).map(Number))].filter((id) => packageIds.includes(id));
+    if (servedPackages.length === 0) throw badRequest("Pick at least one meal you serve", { field: "servedPackages" });
+    const capacities = asBody(body.packageCapacity);
+    const packageCapacity = Object.fromEntries(servedPackages.map((id) => [String(id), requireNumber(capacities, String(id), 1)]));
+
+    const operatingDays: OperatingDay[] = asList(body.operatingDays).map((entry) => {
+        const row = asBody(entry);
+        const day = Number(row.day);
+        const shifts = [...new Set(asList(row.shifts))].filter((shift): shift is "lunch" | "dinner" => shift === "lunch" || shift === "dinner");
+        const diet = requireOneOf(row, "diet", ["veg", "nonVeg", "both"] as const);
+        if (!Number.isInteger(day) || day < 0 || day > 6) throw badRequest("A day is not valid", { field: "operatingDays" });
+        if (diet !== "veg" && !foodTypes.includes("nonVeg")) throw badRequest("Non-veg is not one of the things you cook", { field: "operatingDays" });
+        return { day, shifts, packageIds: asList(row.packageIds).map(Number).filter((id) => servedPackages.includes(id)), diet };
+    });
+    if (!operatingDays.some((entry) => entry.shifts.length > 0)) throw badRequest("Pick at least one day and meal time", { field: "operatingDays" });
+    const lunch = operatingDays.some((entry) => entry.shifts.includes("lunch"));
+    const dinner = operatingDays.some((entry) => entry.shifts.includes("dinner"));
+    const lunchCapacity = requireNumber(body, "lunchCapacity", lunch ? 1 : 0);
+    const dinnerCapacity = requireNumber(body, "dinnerCapacity", dinner ? 1 : 0);
+    const deliveryRadiusKm = requireNumber(body, "deliveryRadiusKm", 0.5);
+
+    const packagingBody = body.packaging === undefined ? {} : asBody(body.packaging);
+    const packagingTypes = [...new Set(asList(packagingBody.types))].filter((type): type is string => PACKAGING_TYPES.some((allowed) => allowed === type));
+    const packagingNote = optionalString(packagingBody, "note") ?? "";
+    if (packagingTypes.length === 0) throw badRequest("Pick how you pack the food", { field: "packaging" });
+    if (packagingNote.length > 200) throw badRequest("The packaging note can be 200 letters", { field: "packaging" });
+
+    const deliveryMembers = asList(body.deliveryMembers).slice(0, 3).map((entry) => {
+        const row = asBody(entry);
+        const mobile = requireString(row, "mobile");
+        const emergencyMobile = requireString(row, "emergencyMobile");
+        if (!MOBILE_PATTERN.test(mobile) || !MOBILE_PATTERN.test(emergencyMobile)) throw badRequest("Delivery member mobile numbers must be 10 digits", { field: "deliveryMembers" });
+        return { name: requireString(row, "name", 2), mobile, emergencyMobile };
+    });
+
+    const mealsServed = [...(lunch ? ["lunch"] : []), ...(dinner ? ["dinner"] : [])];
     return update(ownerId, {
         profile: {
+            ...(kitchen.profile ?? noProfile),
             kitchenName,
             ...(description ? { description } : {}),
             foodTypes,
@@ -99,16 +140,20 @@ export const saveKitchenProfile = async (ownerId: number, input: unknown) => {
             mealsServed,
             lunchCapacity,
             dinnerCapacity,
-            pricing,
+            servedPackages,
+            packageCapacity,
+            operatingDays,
+            packaging: { types: packagingTypes, note: packagingNote },
         },
+        deliveryMembers,
         foodType: foodTypes.includes("nonVeg") ? "both" : "veg",
         meals: lunch === dinner ? "both" : lunch ? "lunch" : "dinner",
         maxTiffinsPerMeal: Math.max(lunchCapacity, dinnerCapacity),
         deliveryRadiusKm,
-        vegPrice: pricing.veg ?? pricing.protein ?? pricing.nonVeg ?? 0,
-        ...(pricing.nonVeg ? { nonVegPrice: pricing.nonVeg } : {}),
     });
 };
+
+const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export const saveSpeciality = (ownerId: number, input: unknown) => {
     const speciality = [...new Set(requireStringArray(asBody(input), "speciality"))].slice(0, 12);
@@ -132,7 +177,8 @@ export const savePayment = (ownerId: number, input: unknown) => {
     if (upiId && !UPI_PATTERN.test(upiId)) {
         throw badRequest("UPI ID is not valid", { field: "upiId" });
     }
-    return update(ownerId, { payment: { pan, accountHolder, accountNumber, ifsc }, upiId: upiId ?? "" });
+    if (body.consent !== true) throw badRequest("Please accept the terms to continue", { field: "consent" });
+    return update(ownerId, { payment: { pan, accountHolder, accountNumber, ifsc }, upiId: upiId ?? "", termsAcceptedAt: new Date() });
 };
 
 /** Sends a complete application for admin review. */
@@ -143,7 +189,7 @@ export const submitApplication = async (ownerId: number) => {
         !kitchen.documents?.aadhaarFront && "aadhaarFront",
         !kitchen.documents?.aadhaarBack && "aadhaarBack",
         !kitchen.documents?.selfie && "selfie",
-        !kitchen.profile && "kitchen",
+        !kitchen.profile?.foodTypes.length && "kitchen",
         !kitchen.menuPublished && "menu",
         !kitchen.payment && "payment",
     ].filter(Boolean);
@@ -153,5 +199,12 @@ export const submitApplication = async (ownerId: number) => {
     if (kitchen.status === "approved") {
         return kitchen;
     }
-    return updateKitchen(kitchen.id, { status: "pending", submittedAt: new Date() });
+    return updateKitchen(kitchen.id, { status: "pending", submittedAt: new Date(), reviewIssues: [], statusReason: "" });
+};
+
+/** After approval the chef taps "Go Live" once to open the dashboard. */
+export const goLive = async (ownerId: number) => {
+    const kitchen = await getKitchenForOwner(ownerId);
+    if (kitchen.status !== "approved") throw badRequest("Your kitchen is not approved yet");
+    return kitchen.liveAt ? kitchen : updateKitchen(kitchen.id, { liveAt: new Date() });
 };

@@ -1,7 +1,10 @@
 import type { MenuPlan } from "./menuPlan.model.js";
 export const KITCHEN_FOOD_TYPES = ["veg", "both"] as const;
 export const KITCHEN_MEALS = ["lunch", "dinner", "both"] as const;
-export const KITCHEN_STATUSES = ["draft", "pending", "approved", "rejected"] as const;
+export const KITCHEN_STATUSES = ["draft", "pending", "changes", "approved", "rejected"] as const;
+
+/** Which step of the application a review note is about. */
+export const REVIEW_SECTIONS = ["personal", "kitchen", "menu"] as const;
 export const CUSTOMER_ROLE = "Customer";
 
 export type KitchenFoodType = (typeof KITCHEN_FOOD_TYPES)[number];
@@ -48,6 +51,19 @@ export interface Kitchen {
     pause?: KitchenPause;
     mealPlans?: MealPlan[];
     menuPlans?: MenuPlan[];
+    deliveryMembers?: DeliveryMember[];
+    termsAcceptedAt?: Date;
+    // Set by the admin's review: what to fix (status "changes") or why it was rejected
+    reviewIssues?: ReviewIssue[];
+    statusReason?: string;
+    /** When the chef tapped "Go Live" after approval. */
+    liveAt?: Date;
+}
+
+export interface ReviewIssue {
+    title: string;
+    message: string;
+    section: (typeof REVIEW_SECTIONS)[number];
 }
 
 export type PauseMode = "meal" | "emergency";
@@ -79,9 +95,28 @@ export const DOCUMENT_SLOTS = [
     "photo1",
     "photo2",
     "cheque",
+    "licence0",
+    "licence1",
+    "licence2",
 ] as const;
 export type DocumentSlot = (typeof DOCUMENT_SLOTS)[number];
 export type KitchenDocuments = Partial<Record<DocumentSlot, string>>;
+
+export const PACKAGING_TYPES = ["tiffinBox", "disposable", "ecoFriendly", "foil"] as const;
+
+/** One weekday (0 = Monday): which shifts the kitchen cooks, which packages and what kind of food. */
+export interface OperatingDay {
+    day: number;
+    shifts: Array<"lunch" | "dinner">;
+    packageIds: number[];
+    diet: "veg" | "nonVeg" | "both";
+}
+
+export interface DeliveryMember {
+    name: string;
+    mobile: string;
+    emergencyMobile: string;
+}
 
 export interface KitchenProfile {
     kitchenName: string;
@@ -92,6 +127,11 @@ export interface KitchenProfile {
     lunchCapacity: number;
     dinnerCapacity: number;
     pricing: Record<string, number>;
+    /** Master menu package ids the kitchen serves, and how many of each it can make per meal. */
+    servedPackages?: number[];
+    packageCapacity?: Record<string, number>;
+    operatingDays?: OperatingDay[];
+    packaging?: { types: string[]; note: string };
 }
 
 export interface KitchenPayment {

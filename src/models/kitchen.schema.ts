@@ -26,8 +26,15 @@ const profileSchema = new Schema(
         lunchCapacity: { type: Number, default: 0 },
         dinnerCapacity: { type: Number, default: 0 },
         pricing: { type: Schema.Types.Mixed, default: {} },
+        servedPackages: { type: [Number], default: [] },
+        packageCapacity: { type: Schema.Types.Mixed, default: {} },
+        operatingDays: {
+            type: [{ day: Number, shifts: [String], packageIds: [Number], diet: String, _id: false }],
+            default: [],
+        },
+        packaging: { type: { types: [String], note: String }, default: undefined, _id: false },
     },
-    { _id: false },
+    { _id: false, minimize: false },
 );
 
 const paymentSchema = new Schema(
@@ -106,6 +113,11 @@ const kitchenSchema = new Schema(
         profile: { type: profileSchema },
         speciality: { type: [String], default: [] },
         payment: { type: paymentSchema },
+        deliveryMembers: { type: [{ name: String, mobile: String, emergencyMobile: String, _id: false }], default: [] },
+        termsAcceptedAt: { type: Date },
+        reviewIssues: { type: [{ title: String, message: String, section: String, _id: false }], default: [] },
+        statusReason: { type: String, default: "" },
+        liveAt: { type: Date },
         menuPublished: { type: Boolean, default: false },
         submittedAt: { type: Date },
         rating: { type: Number, default: 0 },
