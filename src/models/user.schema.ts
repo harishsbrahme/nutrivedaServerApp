@@ -43,5 +43,8 @@ const userSchema=new Schema({
         type:String
     }
 })
+// Admins, chefs and customers each have their own login table. Ids come from one count, so they never repeat between tables
 const UserModel = mongoose.model("User", userSchema);
-export { userSchema, UserModel };
+const ChefModel = mongoose.model("Chef", userSchema);
+const CustomerModel = mongoose.model("Customer", userSchema);
+export { userSchema, UserModel, ChefModel, CustomerModel };

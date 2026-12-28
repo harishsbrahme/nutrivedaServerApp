@@ -2,7 +2,7 @@ import { getAllKitchens, getKitchenById } from "../daos/kitchen.dao.js";
 import { getWeeklyMenu } from "../daos/menu.dao.js";
 import { createOrders, getMaxOrderId, getOrderById, updateOrderStatus } from "../daos/order.dao.js";
 import { TiffinOrderModel } from "../models/order.schema.js";
-import { UserModel } from "../models/user.schema.js";
+import { CustomerModel } from "../models/user.schema.js";
 import { KitchenModel } from "../models/kitchen.schema.js";
 import { CUSTOMER_ROLE, type Kitchen, type KitchenLocation } from "../models/kitchen.model.js";
 import { DISH_TYPES, MEALS, emptyDay } from "../models/menu.model.js";
@@ -146,7 +146,7 @@ export const placeOrder = async (customerId: number, input: unknown) => {
         throw conflict("This meal is fully booked");
     }
 
-    const customer = await UserModel.findOne({ id: customerId, role: CUSTOMER_ROLE }).lean<{ name: string; mobile?: string }>();
+    const customer = await CustomerModel.findOne({ id: customerId }).lean<{ name: string; mobile?: string }>();
     const price = planned?.price ?? (foodType === "nonVeg" ? (kitchen.nonVegPrice ?? kitchen.vegPrice) : kitchen.vegPrice);
     const firstId = (await getMaxOrderId()) + 1;
     const orders: TiffinOrder[] = Array.from({ length: quantity }, (_, index) => ({

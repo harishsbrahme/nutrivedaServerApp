@@ -10,7 +10,7 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import { connectDB } from "../config/database.js";
 import { KitchenModel } from "../models/kitchen.schema.js";
-import { UserModel } from "../models/user.schema.js";
+import { ChefModel, CustomerModel } from "../models/user.schema.js";
 import { sendNotification } from "../services/notification.service.js";
 
 const main = async () => {
@@ -20,7 +20,7 @@ const main = async () => {
     }
 
     await connectDB();
-    const users = await UserModel.find({ mobile }, { _id: 0, id: 1, role: 1 }).lean();
+    const users = [...(await ChefModel.find({ mobile }, { _id: 0, id: 1 }).lean()), ...(await CustomerModel.find({ mobile }, { _id: 0, id: 1 }).lean())];
     const kitchens = await KitchenModel.find({ mobile }, { _id: 0, ownerId: 1 }).lean();
     const userIds = [...new Set([...users.map((user) => user.id), ...kitchens.map((kitchen) => kitchen.ownerId)])];
     if (userIds.length === 0) {

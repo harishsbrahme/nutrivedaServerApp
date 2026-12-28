@@ -3,14 +3,13 @@ import { KitchenModel } from "../models/kitchen.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { DeviceTokenModel, NotificationModel, UserNotificationModel } from "../models/notification.schema.js";
 import { TiffinOrderModel } from "../models/order.schema.js";
-import { UserModel } from "../models/user.schema.js";
+import { ChefModel, CustomerModel } from "../models/user.schema.js";
 import { badRequest, notFound } from "../utils/http-error.js";
 import { asBody, optionalString, requireString } from "../utils/validators.js";
 import { uploadImageBuffer } from "./cloudinary.service.js";
 import { pushIsOn, sendPush } from "./push.service.js";
 
 // "User" is the role of customers who signed up before the GharSe apps
-const PEOPLE_ROLES = [CHEF_ROLE, CUSTOMER_ROLE, "User"];
 
 // Screens a notification can open. Each app opens the ones it has and ignores the rest.
 const LINK_PATTERN = /^(home|orders|profile|menu|money|settings|kitchen\/\d+)$/;
@@ -52,8 +51,9 @@ export const markAllRead = async (userId: number) => {
 
 /** Everyone an admin can send to, with what the filters on the web page need. */
 export const listRecipients = async () => {
-    const [users, kitchens, tokens, orders] = await Promise.all([
-        UserModel.find({ role: { $in: PEOPLE_ROLES } }, { _id: 0, id: 1, name: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
+    const [chefs, customers, kitchens, tokens, orders] = await Promise.all([
+        ChefModel.find({}, { _id: 0, id: 1, name: 1, mobile: 1, role: 1 }).lean(),
+        CustomerModel.find({}, { _id: 0, id: 1, name: 1, mobile: 1, role: 1 }).lean(),
         KitchenModel.find({}, { _id: 0, ownerId: 1, mobile: 1, status: 1, "profile.kitchenName": 1 }).lean(),
         DeviceTokenModel.distinct("userId"),
         TiffinOrderModel.aggregate<{ _id: number; orders: number; lastOrder: string }>([
@@ -64,6 +64,7 @@ export const listRecipients = async () => {
     const kitchenOf = new Map(kitchens.map((kitchen) => [kitchen.ownerId, kitchen]));
     const hasApp = new Set(tokens);
     const orderOf = new Map(orders.map((order) => [order._id, order]));
+    const users = [...chefs, ...customers].sort((a, b) => a.id - b.id);
     return users.map((user) => ({
         id: user.id,
         name: user.name,
@@ -92,7 +93,8 @@ export const sendNotification = async (adminName: string, input: unknown) => {
     if (!Array.isArray(body.userIds) || body.userIds.length === 0) throw badRequest("Choose at least one person", { field: "userIds" });
     if (body.userIds.length > MAX_RECIPIENTS) throw badRequest(`Send to at most ${MAX_RECIPIENTS} people at a time`, { field: "userIds" });
 
-    const people = await UserModel.find({ id: { $in: body.userIds.map(Number) }, role: { $in: PEOPLE_ROLES } }, { _id: 0, id: 1 }).lean();
+    const wanted = { id: { $in: body.userIds.map(Number) } };
+    const people = [...(await ChefModel.find(wanted, { _id: 0, id: 1 }).lean()), ...(await CustomerModel.find(wanted, { _id: 0, id: 1 }).lean())];
     const userIds = people.map((person) => person.id);
     if (userIds.length === 0) throw badRequest("None of the chosen people exist", { field: "userIds" });
 

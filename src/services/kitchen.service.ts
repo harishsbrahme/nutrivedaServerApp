@@ -35,7 +35,7 @@ import {
 } from "../models/kitchen.model.js";
 import { badRequest, conflict, notFound } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
-import { UserModel } from "../models/user.schema.js";
+import { ChefModel } from "../models/user.schema.js";
 import { clearCache } from "./cache.service.js";
 import { assertMobileFree } from "./mobile.service.js";
 import { isDateKey, todayKey } from "../utils/date.js";
@@ -295,7 +295,7 @@ export const updateKitchenMobile = async (id: number, input: unknown) => {
         throw notFound("Kitchen Not Found");
     }
     await assertMobileFree(mobile, kitchen.ownerId);
-    await UserModel.updateOne({ id: kitchen.ownerId }, { mobile });
+    await ChefModel.updateOne({ id: kitchen.ownerId }, { mobile });
     const updated = await UpdateKitchen(id, { mobile });
     await clearCache("kitchen");
     return updated;

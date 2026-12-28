@@ -83,7 +83,7 @@ export const createUser = async (userDetails: any) => {
         return "Mobile Is Missing"
     } else if (typeof userDetails.mobile !== 'string' || !MOBILE_PATTERN.test(userDetails.mobile)) {
         return "Mobile Is Not Valid"
-    } else if (await isMobileTaken(userDetails.mobile)) {
+    } else if (await isMobileTaken(userDetails.mobile, undefined, "Customer")) {
         return "Mobile Is Already Registered"
     }
     if ((typeof userDetails.password === 'undefined') || userDetails.password == null || userDetails.password == "") {

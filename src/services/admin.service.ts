@@ -1,6 +1,6 @@
 import { KitchenModel } from "../models/kitchen.schema.js";
 import { TiffinOrderModel } from "../models/order.schema.js";
-import { UserModel } from "../models/user.schema.js";
+import { CustomerModel } from "../models/user.schema.js";
 import { CUSTOMER_ROLE, KITCHEN_STATUSES } from "../models/kitchen.model.js";
 import { DishModel } from "../models/dish.schema.js";
 import { LottieModel } from "../models/lottie.schema.js";
@@ -15,7 +15,7 @@ import { asBody, optionalString, parseId, requireOneOf, requireString, requireSt
 export const getSummary = async () => {
     const counts = await Promise.all(KITCHEN_STATUSES.map((status) => KitchenModel.countDocuments({ status })));
     const [customers, ordersToday, ordersTotal] = await Promise.all([
-        UserModel.countDocuments({ role: CUSTOMER_ROLE }),
+        CustomerModel.countDocuments(),
         TiffinOrderModel.countDocuments({ date: todayKey(), status: { $ne: "cancelled" } }),
         TiffinOrderModel.countDocuments({ status: { $ne: "cancelled" } }),
     ]);
@@ -57,13 +57,10 @@ export const listOrders = async (query: Record<string, unknown>) => {
     return orders.map(({ _id, __v, ...order }) => ({ ...order, kitchenName: names.get(order.kitchenId) ?? `Kitchen ${order.kitchenId}` }));
 };
 
-// "User" is the role of customers who signed up before the GharSe apps
-const CUSTOMER_ROLES = ["Customer", "User"];
-
 /** Customers only (chefs are in Kitchens, admins in Admin access), with how many orders each placed. */
 export const listUsers = async () => {
     const [users, counts] = await Promise.all([
-        UserModel.find({ role: { $in: CUSTOMER_ROLES } }, { _id: 0, id: 1, name: 1, email: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
+        CustomerModel.find({}, { _id: 0, id: 1, name: 1, email: 1, mobile: 1, role: 1 }).sort({ id: 1 }).lean(),
         TiffinOrderModel.aggregate<{ _id: number; count: number }>([
             { $match: { customerId: { $ne: null } } },
             { $group: { _id: "$customerId", count: { $sum: 1 } } },
@@ -74,13 +71,10 @@ export const listUsers = async () => {
 };
 
 export const deleteUser = async (id: number) => {
-    const user = await UserModel.findOne({ id }).lean();
-    if (!user) throw notFound("User not found");
-    if (!CUSTOMER_ROLES.includes(user.role)) {
-        throw badRequest("Only customers can be deleted here. Delete a chef from Kitchens, or remove an admin in Admin access.");
-    }
+    const user = await CustomerModel.findOne({ id }).lean();
+    if (!user) throw notFound("Customer not found");
     await TiffinOrderModel.updateMany({ customerId: id, status: "scheduled" }, { $set: { status: "cancelled" } });
-    await UserModel.deleteOne({ id });
+    await CustomerModel.deleteOne({ id });
 };
 
 export const listDishes = () => DishModel.find({}, { _id: 0, __v: 0 }).sort({ type: 1, name: 1 }).lean();

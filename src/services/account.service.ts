@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import { createUser, deleteUserById, getMaxUserId } from "../daos/user.dao.js";
 import { createKitchen, getKitchenByOwnerId, getMaxKitchenId } from "../daos/kitchen.dao.js";
 import { KitchenModel } from "../models/kitchen.schema.js";
-import { UserModel } from "../models/user.schema.js";
+import { ChefModel, CustomerModel } from "../models/user.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { badRequest, conflict, unauthorized } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
@@ -47,7 +47,7 @@ export const register = async (input: unknown) => {
     const mobile = parseMobile(body);
     const password = requireString(body, "password", 8);
 
-    await assertMobileFree(mobile);
+    await assertMobileFree(mobile, undefined, role);
     const name = `${firstName} ${surname}`.trim();
     const user = { id: (await getMaxUserId()) + 1, name, mobile, role, password: await bcrypt.hash(password, 10) };
     await createUser(user);
@@ -76,10 +76,20 @@ export const loginWithMobile = async (input: unknown) => {
     const body = asBody(input);
     const mobile = parseMobile(body);
     const password = requireString(body, "password");
-    // Kitchens registered the older way keep their number on the kitchen, not on the login
-    const kitchen = await KitchenModel.findOne({ mobile }).lean();
-    const owner = kitchen ? await UserModel.findOne({ id: kitchen.ownerId }).lean<Account>() : null;
-    const candidates = [await UserModel.findOne({ mobile }).lean<Account>(), owner].filter((user): user is Account => Boolean(user));
+    // Chefs and customers have their own tables. Each app says which one it wants, and a request without a role tries both
+    const roleWanted = body.role === CHEF_ROLE || body.role === CUSTOMER_ROLE ? body.role : undefined;
+    const candidates: Account[] = [];
+    if (roleWanted !== CUSTOMER_ROLE) {
+        // Kitchens registered the older way keep their number on the kitchen, not on the login
+        const kitchen = await KitchenModel.findOne({ mobile }).lean();
+        const byMobile = await ChefModel.findOne({ mobile }).lean<Account>();
+        const owner = kitchen ? await ChefModel.findOne({ id: kitchen.ownerId }).lean<Account>() : null;
+        candidates.push(...[byMobile, owner].filter((chef): chef is Account => Boolean(chef)));
+    }
+    if (roleWanted !== CHEF_ROLE) {
+        const customer = await CustomerModel.findOne({ mobile }).lean<Account>();
+        if (customer) candidates.push(customer);
+    }
     for (const user of candidates) {
         if (await bcrypt.compare(password, user.password)) return session(user);
     }
