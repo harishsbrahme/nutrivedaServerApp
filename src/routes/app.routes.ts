@@ -8,6 +8,7 @@ import { requireRole } from "../middleware/role.middleware.js";
 import { uploadImage } from "../middleware/upload.middleware.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { loginWithMobile, register } from "../services/account.service.js";
+import { sendEmailOtp, verifyEmailOtp } from "../services/emailVerify.service.js";
 import { createDish, createLottie, deleteDish, deleteLottie, deleteUser, getSummary, listActiveLotties, listDishes, listLotties, listOrders, listUsers, updateDish, updateLottie } from "../services/admin.service.js";
 import { getCatalog, saveCatalog } from "../services/catalog.service.js";
 import { cancelOrder, getKitchenDetail, getMyOrders, listKitchens, placeOrder } from "../services/marketplace.service.js";
@@ -21,6 +22,12 @@ const sendSession = (res: Response, session: { refreshToken: string }, status: n
 
 const authRouter = express.Router();
 authRouter.post("/register", async (req, res) => sendSession(res, await register(req.body), 201));
+authRouter.post("/email/send-otp", async (req, res) => {
+    res.json(await sendEmailOtp(req.body));
+});
+authRouter.post("/email/verify-otp", async (req, res) => {
+    res.json(await verifyEmailOtp(req.body));
+});
 authRouter.post("/login", async (req, res) => sendSession(res, await loginWithMobile(req.body), 200));
 
 const catalogRouter = express.Router();

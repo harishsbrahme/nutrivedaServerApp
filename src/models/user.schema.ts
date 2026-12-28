@@ -22,6 +22,10 @@ const userSchema=new Schema({
         // Customers always have a phone number. Admins and older chefs may sign in with email only
         required: function (this: { role?: string }) { return this.role === 'User' || this.role === 'Customer'; }
     },
+     emailVerified:{
+        type:Boolean,
+        default:false
+    },
      password:{
         type:String,
         required:true

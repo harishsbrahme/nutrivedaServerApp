@@ -6,6 +6,7 @@ import { ChefModel, CustomerModel } from "../models/user.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { badRequest, conflict, unauthorized } from "../utils/http-error.js";
 import { generateAuthTokens } from "../utils/token.js";
+import { assertEmailVerified, emailInUse, parseVerifiedEmail } from "./emailVerify.service.js";
 import { assertMobileFree } from "./mobile.service.js";
 import { asBody, MOBILE_PATTERN, optionalString, requireOneOf, requireString } from "../utils/validators.js";
 
@@ -15,6 +16,7 @@ interface Account {
     role: string;
     mobile?: string;
     email?: string;
+    emailVerified?: boolean;
     password: string;
 }
 
@@ -23,6 +25,7 @@ const session = async (user: Account) => {
         id: user.id,
         name: user.name,
         email: user.email ?? "",
+        emailVerified: Boolean(user.emailVerified),
         mobile: user.mobile ?? "",
         role: user.role,
     };
@@ -46,10 +49,15 @@ export const register = async (input: unknown) => {
     const surname = optionalString(body, "surname") ?? "";
     const mobile = parseMobile(body);
     const password = requireString(body, "password", 8);
+    // Email is optional. When it comes with the proof from the code we sent, it is saved as verified
+    const email = optionalString(body, "email") ? parseVerifiedEmail(body) : undefined;
+    const emailToken = optionalString(body, "emailToken");
+    if (email && emailToken) assertEmailVerified(email, role, emailToken);
+    if (email && (await emailInUse(email, role))) throw conflict("This email is already registered");
 
     await assertMobileFree(mobile, undefined, role);
     const name = `${firstName} ${surname}`.trim();
-    const user = { id: (await getMaxUserId()) + 1, name, mobile, role, password: await bcrypt.hash(password, 10) };
+    const user = { id: (await getMaxUserId()) + 1, name, mobile, ...(email ? { email, emailVerified: Boolean(emailToken) } : {}), role, password: await bcrypt.hash(password, 10) };
     await createUser(user);
 
     if (role === CHEF_ROLE) {
