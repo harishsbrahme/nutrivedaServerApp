@@ -25,7 +25,8 @@ export const sendEmail = async (to: string, subject: string, text: string) => {
             body: JSON.stringify({ sender: { name: "GharSe", email: from }, to: [{ email: to }], subject, textContent: text }),
             signal: AbortSignal.timeout(15000),
         });
-        if (!reply.ok) throw new Error(`The email service answered ${reply.status}`);
+        // The reply says what is wrong, for example a sender that is not verified. It goes to the server log only
+        if (!reply.ok) throw new Error(`The email service answered ${reply.status}: ${(await reply.text()).slice(0, 300)}`);
         return reply.json();
     }
     return transporter.sendMail({ from, to, subject, text });
