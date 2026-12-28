@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { createUser, deleteUserById, getMaxUserId } from "../daos/user.dao.js";
 import { createKitchen, getKitchenByOwnerId, getMaxKitchenId } from "../daos/kitchen.dao.js";
+import { KitchenModel } from "../models/kitchen.schema.js";
 import { UserModel } from "../models/user.schema.js";
 import { CHEF_ROLE, CUSTOMER_ROLE } from "../models/kitchen.model.js";
 import { badRequest, conflict, unauthorized } from "../utils/http-error.js";
@@ -75,9 +76,12 @@ export const loginWithMobile = async (input: unknown) => {
     const body = asBody(input);
     const mobile = parseMobile(body);
     const password = requireString(body, "password");
-    const user = await UserModel.findOne({ mobile }).lean<Account>();
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-        throw unauthorized("Mobile number or password is wrong");
+    // Kitchens registered the older way keep their number on the kitchen, not on the login
+    const kitchen = await KitchenModel.findOne({ mobile }).lean();
+    const owner = kitchen ? await UserModel.findOne({ id: kitchen.ownerId }).lean<Account>() : null;
+    const candidates = [await UserModel.findOne({ mobile }).lean<Account>(), owner].filter((user): user is Account => Boolean(user));
+    for (const user of candidates) {
+        if (await bcrypt.compare(password, user.password)) return session(user);
     }
-    return session(user);
+    throw unauthorized("Mobile number or password is wrong");
 };
