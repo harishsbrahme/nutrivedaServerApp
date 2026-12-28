@@ -119,6 +119,13 @@ export const placeOrder = async (customerId: number, input: unknown) => {
     if (!isDateKey(date) || date < todayKey() || date > addDays(todayKey(), 6)) {
         throw badRequest("Pick a date in the next 7 days", { field: "date" });
     }
+    // The app sends where the customer is. A kitchen only delivers inside its own distance
+    const [latitude, longitude] = [Number(body.latitude), Number(body.longitude)];
+    if (body.latitude !== undefined && Number.isFinite(latitude) && Number.isFinite(longitude) && kitchen.location) {
+        if (distanceKm(kitchen.location, latitude, longitude) > kitchen.deliveryRadiusKm) {
+            throw badRequest(`This kitchen delivers only within ${kitchen.deliveryRadiusKm} km`, { field: "address" });
+        }
+    }
     const meal = requireOneOf(body, "meal", MEALS);
     const foodType = requireOneOf(body, "foodType", DISH_TYPES);
     const address = requireString(body, "address", 5);
