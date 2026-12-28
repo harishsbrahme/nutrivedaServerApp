@@ -44,7 +44,12 @@ export const sendEmailOtp = async (input: unknown, ownerId?: number) => {
     );
     // Tests run with EMAIL_DRY_RUN=true so no mail goes out and the code comes back in the reply
     if (process.env.EMAIL_DRY_RUN === "true") return { sent: true, expiresInMinutes: OTP_MINUTES, devCode: code };
-    await sendEmail(email, "Your GharSe verification code", `Your verification code is ${code}. It works for ${OTP_MINUTES} minutes. Do not share it with anyone.`);
+    try {
+        await sendEmail(email, "Your GharSe verification code", `Your verification code is ${code}. It works for ${OTP_MINUTES} minutes. Do not share it with anyone.`);
+    } catch (error) {
+        console.error("Verification email failed:", error instanceof Error ? error.message : error);
+        throw new HttpError(502, "We could not send the email right now. Please try again in a while");
+    }
     return { sent: true, expiresInMinutes: OTP_MINUTES };
 };
 
